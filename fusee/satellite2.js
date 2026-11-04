@@ -1,7 +1,7 @@
-var Sattelite2 = {
+var Satellite = {
 check: function(){
-console.log("Sattelite2 Ready !")
+console.log("Satellite2 Ready !")
 return true
 }
 }
-module.exports = Sattelite2
+module.exports = Satellite2

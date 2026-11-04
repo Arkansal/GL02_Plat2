@@ -1,6 +1,6 @@
 var Satellite1 = {
 check: function(){
-console.log("Sattelite1 Ready !")
+console.log("Satellite1 Ready !")
 return true
 }
 }

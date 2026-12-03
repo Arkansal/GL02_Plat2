@@ -1,6 +1,7 @@
 const fs = require('fs');
 const colors = require('colors');
-const VpfParser = require('./PlaParser.js');
+const PlaParser = require('./PlaParser.js');
+const IcsParser = require('./IcsParser.js');
 
 const vg = require('vega');
 const vegalite = require('vega-lite');

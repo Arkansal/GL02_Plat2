@@ -35,6 +35,7 @@ function heure(k) {
 
 function texteCellule(cellule) {
     if (!cellule) return 'vide';
+    if (cellule.texte) return cellule.texte; // texte tel qu'il est écrit dans le fichier
     if (cellule.indisponible) return 'Indisponible';
     if (cellule.prestataire) return `${cellule.service} (${cellule.prestataire})`;
     return `${cellule.beneficiaire} (${cellule.adresse})`;
@@ -117,7 +118,7 @@ function chargerDossier(chemin) {
     for (const complet of fichiers) {
         const resultat = lirePlanning(complet, fs.readFileSync(complet, 'utf8'));
         if (resultat.planning) {
-            plannings.push(resultat.planning);
+            plannings.push({ ...resultat.planning, chemin: path.resolve(complet) });
         } else {
             rejets.push({ fichier: path.basename(complet), ...resultat });
         }
@@ -253,7 +254,12 @@ function formaterConflit(c, semaine) {
 }
 
 module.exports = {
+    JOURS,
     SEMAINE_MAX,
+    NB_CRENEAUX,
+    cle,
+    heure,
+    listerFichiersPla,
     lirePlanning,
     chargerDossier,
     analyserSemaine,

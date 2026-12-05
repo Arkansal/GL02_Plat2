@@ -1,8 +1,25 @@
 #!/usr/bin/env node
 // Point d'entrée : node adom.js <commande> [arguments] [options] (cahier, section 5.1)
 
+const fs = require('fs');
+const readline = require('readline');
 const colors = require('colors');
 const conflits = require('./conflits.js');
+const modifier = require('./modifier.js');
+
+// Dossier des plannings utilisé quand la commande n'en reçoit pas.
+const DOSSIER_PLANNINGS = './data_SujetA';
+
+// Pose une question (o/n) dans le terminal. Toute autre réponse que "o",
+// ou l'absence de réponse, vaut "non".
+function confirmer(question) {
+	return new Promise(resolve => {
+		const rl = readline.createInterface({ input: process.stdin, output: process.stdout });
+		let reponse = '';
+		rl.question(question, r => { reponse = r; rl.close(); });
+		rl.on('close', () => resolve(reponse.trim().toLowerCase() === 'o'));
+	});
+}
 
 // vega et vega-lite ne se chargent plus avec require() (modules ESM) :
 // la SPEC_8 devra utiliser `await import('vega')`.
@@ -82,6 +99,85 @@ cli.name('adom')
 		if (total > 0) {
 			console.log(`Bilan : ${total} conflit${total > 1 ? 's detectes' : ' detecte'}.`);
 		}
+	})
+
+	// SPEC_5 - Ajouter ou supprimer une intervention sans conflit (section 5.6)
+	.command('modifier', 'Ajouter ou supprimer une intervention dans un planning .pla, sans conflit (SPEC_5)')
+	.argument('<cible>', 'Fichier .pla a modifier (chemin ou nom de fichier), ou nom de la personne')
+	.option('--ajouter <texte>', 'Intervention a ajouter, par exemple "Infirmiere (C. Gross)"')
+	.option('--supprimer', 'Supprimer les interventions du creneau')
+	.option('--jour <jour>', 'Jour de la semaine (lundi a dimanche)')
+	.option('--de <HH:MM>', 'Heure de debut (multiple de 30 minutes)')
+	.option('-a <HH:MM>', 'Heure de fin, ecrite --a HH:MM comme dans le cahier (multiple de 30 minutes)')
+	.option('--sortie <fichier.pla>', 'Fichier .pla a ecrire (par defaut, le fichier modifie)')
+	.option('--dossier <dossier>', 'Dossier des autres plannings a verifier', { default: DOSSIER_PLANNINGS })
+	.action(async ({ args, options }) => {
+		const erreur = message => {
+			console.error(`Erreur : ${message}`.red);
+			process.exitCode = 1;
+		};
+
+		const ajout = options.ajouter !== undefined;
+		if (ajout === Boolean(options.supprimer)) {
+			return erreur('indiquez une action : --ajouter "<texte>" ou --supprimer.');
+		}
+		for (const nom of ['jour', 'de', 'a']) {
+			if (options[nom] === undefined) return erreur(`parametre manquant : --${nom}.`);
+		}
+		if (options.sortie !== undefined && !String(options.sortie).endsWith('.pla')) {
+			return erreur('le fichier de sortie doit avoir l\'extension .pla.');
+		}
+
+		let resultat;
+		try {
+			resultat = modifier.preparerModification({
+				cible: String(args.cible),
+				dossier: String(options.dossier),
+				action: ajout ? 'ajouter' : 'supprimer',
+				texte: options.ajouter,
+				jour: options.jour,
+				de: options.de,
+				a: options.a
+			});
+		} catch (e) {
+			return erreur(e.message);
+		}
+
+		if (resultat.verification) console.log(resultat.verification);
+		resultat.avertissements.forEach(a => console.log(`[AVERTISSEMENT] ${a}`.yellow));
+
+		if (resultat.refus) {
+			resultat.refus.forEach(r => console.log(r.red));
+			process.exitCode = 1;
+			return;
+		}
+		if (ajout) console.log('Aucun conflit detecte.'.green);
+
+		// SPEC_NF_6 : jamais d'écrasement sans confirmation explicite
+		const sortie = options.sortie !== undefined ? String(options.sortie) : resultat.chemin;
+		if (fs.existsSync(sortie)) {
+			const ok = await confirmer(`Le fichier ${sortie} existe deja et sera remplace. Confirmer ? (o/n) : `);
+			if (!ok) {
+				console.log('Modification annulee : aucun fichier n\'a ete modifie.');
+				return;
+			}
+		}
+
+		try {
+			modifier.enregistrer(sortie, resultat.contenu);
+		} catch (e) {
+			return erreur(`impossible d'ecrire ${sortie} (${e.message}).`);
+		}
+		console.log(resultat.resume);
+		console.log(`Fichier ${sortie} enregistre.`.green);
 	});
 
-cli.run(process.argv.slice(2));
+// Le cahier écrit l'heure de fin "--a HH:MM", mais Caporal refuse une option
+// longue d'une seule lettre : "--a" est donc transmis sous la forme "-a".
+const argv = process.argv.slice(2).flatMap(arg => {
+	if (arg === '--a') return ['-a'];
+	if (arg.startsWith('--a=')) return ['-a', arg.slice(4)];
+	return [arg];
+});
+
+cli.run(argv);

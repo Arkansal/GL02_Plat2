@@ -90,15 +90,15 @@ PlaParser.prototype.cellule = function(val) {
             this.errMsg(`Cellule Dom invalide : "${val}"`);
             return null;
         }
-        return { service: match[1], prestataire: match[2] };
+        return { service: match[1], prestataire: match[2], brut: val };
     } else {
-        if (val === 'Indisponible') return { indisponible: true };
+        if (val === 'Indisponible') return { indisponible: true, brut: val };
         const match = val.match(/^(M\.|Mme\.|Mme) (.+?) \((.+)\)$/);
         if (!match) {
             this.errMsg(`Cellule Int invalide : "${val}"`);
             return null;
         }
-        return { beneficiaire: `${match[1]} ${match[2]}`, adresse: match[3] };
+        return { beneficiaire: `${match[1]} ${match[2]}`, adresse: match[3], brut: val };
     }
 };
 

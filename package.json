@@ -13,14 +13,20 @@
   "license": "ISC",
   "author": "",
   "type": "commonjs",
-  "main": "index.js",
+  "main": "adom.js",
   "scripts": {
-    "test": "echo \"Error: no test specified\" && exit 1"
+    "test": "jasmine"
   },
   "dependencies": {
     "@caporal/core": "^2.0.7",
     "colors": "^1.4.0",
     "vega": "^6.4.0",
     "vega-lite": "^6.5.0"
+  },
+  "devDependencies": {
+    "jasmine": "^7.0.0"
+  },
+  "bin": {
+    "adom": "adom.js"
   }
 }

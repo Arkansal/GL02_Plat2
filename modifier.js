@@ -2,15 +2,15 @@
 // (cahier des charges, section 5.6)
 //
 // Traitements :
-//   1. vérifier que le texte de la cellule respecte le format du planning ;
-//   2. convertir les heures de début et de fin en indices de lignes (3 à 50) ;
-//   3. ajout : les cellules visées doivent valoir "vide", puis on simule la
-//      modification en mémoire et on lance la vérification des conflits (SPEC_4) ;
+//   1. vérification du texte de la cellule selon le format du planning ;
+//   2. conversion des heures de début et de fin en indices de lignes (3 à 50) ;
+//   3. ajout : les cellules visées doivent valoir "vide" ; la modification est
+//      simulée en mémoire, puis soumise à la vérification des conflits (SPEC_4) ;
 //   4. suppression : les cellules visées sont remplacées par "vide" ;
-//   5. la grille mise à jour est écrite au format .pla (50 lignes, séparateurs ;).
+//   5. écriture de la grille mise à jour au format .pla (50 lignes, séparateurs ;).
 //
-// Ce module prépare le nouveau contenu sans rien écrire : l'écriture, après
-// confirmation de l'utilisateur (SPEC_NF_6), est faite par la CLI.
+// Le module prépare le nouveau contenu sans l'écrire : l'écriture est faite
+// par la CLI, après confirmation de l'utilisateur (SPEC_NF_6).
 
 const fs = require('fs');
 const path = require('path');
@@ -95,6 +95,7 @@ function trouverFichier(cible, dossier) {
 // Messages de refus
 // ---------------------------------------------------------------------
 
+// "M. Jeannot (5, rue Parnas, 99117 Tiloint)" donne "M. Jeannot".
 function nomBeneficiaire(cellule) {
     return cellule.replace(/ \(.*$/, '');
 }
@@ -210,7 +211,7 @@ function preparerModification(options) {
     }
 
     // Modification des lignes 3 à 50 du fichier, le reste est recopié tel quel
-    const lignes = original.replace(/^﻿/, '').replace(/\r?\n$/, '').split(/\r?\n/);
+    const lignes = original.replace(/^\uFEFF/, '').replace(/\r?\n$/, '').split(/\r?\n/);
     const occupes = [];
     let dejaVides = 0;
     for (let k = debut; k < fin; k++) {
@@ -270,9 +271,9 @@ function preparerModification(options) {
             if (existants.has(JSON.stringify(c))) continue;
 
             // Incohérence avec une case vide de l'autre vue : l'autre planning
-            // n'a simplement pas encore reçu l'intervention. Refuser bloquerait
-            // tout ajout, puisque chaque vue attendrait l'autre. On accepte et
-            // on signale le fichier à compléter.
+            // n'a pas encore reçu l'intervention. Un refus bloquerait tout ajout,
+            // chaque vue attendant l'autre. L'ajout est donc accepté et le
+            // fichier à compléter est signalé.
             if (c.type === 'INCOHERENCE') {
                 const autre = cible.type === 'Dom' ? c.intervenant : c.domicile;
                 if (autre.cellule === 'vide') {

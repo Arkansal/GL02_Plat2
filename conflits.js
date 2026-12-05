@@ -1,15 +1,16 @@
 // SPEC_4 : détecter les conflits entre plannings (cahier des charges, section 5.5)
 //
-// Pour chaque semaine analysée, on compare les grilles des domiciles et des
-// intervenants qui la couvrent :
-//   1. ubiquité : un même intervenant au même jour et au même créneau dans
-//      deux domiciles différents ;
+// Pour chaque semaine analysée, les grilles des domiciles et des intervenants
+// qui la couvrent sont comparées créneau par créneau :
+//   1. ubiquité : un même intervenant apparaît au même jour et au même créneau
+//      dans deux domiciles différents ;
 //   2. double affectation : deux plannings d'intervenants différents prévoient
 //      une intervention chez le même bénéficiaire au même jour et au même créneau ;
-//   3. incohérence entre vues : I est noté chez D sur un créneau dans l'un des
-//      deux fichiers mais pas sur ce même créneau dans l'autre.
+//   3. incohérence entre vues : l'intervenant I est noté chez le domicile D sur
+//      un créneau dans l'un des deux fichiers, mais pas dans l'autre.
 //
-// Le module ne fait aucun affichage (SPEC_NF_1) : la CLI s'en charge.
+// Le module ne produit aucun affichage : il renvoie des données, mises en
+// forme par la CLI, afin de pouvoir être réutilisé ailleurs (SPEC_NF_1).
 
 const fs = require('fs');
 const path = require('path');
@@ -33,14 +34,16 @@ function heure(k) {
     return `${String(h).padStart(2, '0')}h${k % 2 ? '30' : '00'}`;
 }
 
+// Texte d'une cellule, tel qu'il est écrit dans le fichier.
 function texteCellule(cellule) {
     if (!cellule) return 'vide';
-    if (cellule.texte) return cellule.texte; // texte tel qu'il est écrit dans le fichier
+    if (cellule.texte) return cellule.texte;
     if (cellule.indisponible) return 'Indisponible';
     if (cellule.prestataire) return `${cellule.service} (${cellule.prestataire})`;
     return `${cellule.beneficiaire} (${cellule.adresse})`;
 }
 
+// ["A", "B", "C"] donne "A, B et C".
 function enumerer(elements) {
     if (elements.length <= 1) return elements.join('');
     return elements.slice(0, -1).join(', ') + ' et ' + elements[elements.length - 1];
@@ -50,8 +53,9 @@ function enumerer(elements) {
 // Chargement (s'appuie sur le parseur de SPEC_1)
 // ---------------------------------------------------------------------
 
-// Renvoie { planning } si le fichier est valide, sinon { erreur }, avec la
-// plage de semaines quand le nom du fichier permet de la lire.
+// Renvoie { planning } si le fichier est valide, sinon { erreur }. En cas
+// d'erreur, la plage de semaines, le type et le nom sont ajoutés lorsque le
+// nom du fichier permet de les lire.
 function lirePlanning(nomFichier, contenu) {
     const m = path.basename(nomFichier).match(NOM_FICHIER);
     if (!m) {
@@ -62,16 +66,16 @@ function lirePlanning(nomFichier, contenu) {
     if (debut < 1 || fin > SEMAINE_MAX || debut > fin) {
         return { erreur: `plage de semaines invalide (${debut} a ${fin})` };
     }
-    if (contenu.includes('�')) {
-        return { erreur: 'encodage UTF-8 invalide (PLA-08)', debut, fin };
+    if (contenu.includes('\uFFFD')) {
+        return { erreur: 'encodage UTF-8 invalide (PLA-08)', debut, fin, type: m[3], nomFichier: m[4] };
     }
 
     const type = m[3];
     const parser = new PlaParser(type);
     parser.silent = true;
-    parser.parse(contenu.replace(/^﻿/, ''));
+    parser.parse(contenu.replace(/^\uFEFF/, ''));
     if (parser.errorCount > 0 || parser.grid.length !== NB_CRENEAUX) {
-        return { erreur: parser.errors[0] || 'grille incomplete', debut, fin };
+        return { erreur: parser.errors[0] || 'grille incomplete', debut, fin, type: m[3], nomFichier: m[4] };
     }
 
     const h = parser.header;
@@ -89,6 +93,7 @@ function lirePlanning(nomFichier, contenu) {
     };
 }
 
+// Fichiers .pla d'un dossier et de ses sous-dossiers, triés par chemin.
 function listerFichiersPla(chemin) {
     if (fs.statSync(chemin).isFile()) {
         return chemin.endsWith('.pla') ? [chemin] : [];
@@ -130,6 +135,8 @@ function chargerDossier(chemin) {
 // Analyse d'une semaine
 // ---------------------------------------------------------------------
 
+// Renvoie { semaine, fichiers, avertissements, conflits }. Les fichiers
+// rejetés qui couvrent la semaine sont signalés dans les avertissements.
 function analyserSemaine(plannings, semaine, rejets = []) {
     const avertissements = [];
 
@@ -139,7 +146,8 @@ function analyserSemaine(plannings, semaine, rejets = []) {
         }
     }
 
-    // Un seul modèle par personne et par vue pour une semaine donnée.
+    // Un seul modèle par personne et par vue pour une semaine donnée : en cas
+    // de chevauchement, le premier fichier dans l'ordre des chemins est retenu.
     const retenus = new Map();
     for (const p of plannings) {
         if (semaine < p.debut || semaine > p.fin) continue;

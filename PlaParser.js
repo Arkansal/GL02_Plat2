@@ -9,7 +9,7 @@ var PlaParser = function(type, sTokenize, sParsedSymb) {
     this.header = null;
     this.grid = [];
     this.errors = [];
-    // À true, les erreurs sont seulement gardées dans this.errors.
+    // Si true, les erreurs sont conservées dans this.errors sans être affichées.
     this.silent = false;
 };
 
@@ -78,7 +78,7 @@ PlaParser.prototype.grille = function(lines) {
 
 PlaParser.prototype.ligneCreneau = function(lines) {
     const line = this.next(lines);
-    // Chaque cellule est suivie d'un ';' : on retire le dernier avant de découper.
+    // Chaque cellule est suivie d'un ';' : le dernier est retiré avant le découpage.
     const finale = line.endsWith(';');
     const parts = (finale ? line.slice(0, -1) : line).split(';');
     if (parts.length > 7) {

@@ -1,7 +1,7 @@
 {
-  "name": "parser",
+  "name": "adom-plannings",
   "version": "1.0.0",
-  "description": "",
+  "description": "Outil en ligne de commande pour traiter les plannings PlanInfo (.pla) de l'association Adom : conflits, modifications et graphiques d'activité",
   "homepage": "https://github.com/Arkansal/GL02_Plat2#readme",
   "bugs": {
     "url": "https://github.com/Arkansal/GL02_Plat2/issues"
@@ -10,7 +10,7 @@
     "type": "git",
     "url": "git+https://github.com/Arkansal/GL02_Plat2.git"
   },
-  "license": "ISC",
+  "license": "MIT",
   "author": "",
   "type": "commonjs",
   "main": "adom.js",
@@ -28,5 +28,8 @@
   },
   "bin": {
     "adom": "adom.js"
+  },
+  "optionalDependencies": {
+    "canvas": "^3.2.3"
   }
 }

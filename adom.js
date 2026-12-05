@@ -1,17 +1,27 @@
 #!/usr/bin/env node
-// Point d'entrée : node adom.js <commande> [arguments] [options] (cahier, section 5.1)
+// Point d'entrée de la CLI : node adom.js <commande> [arguments] [options]
+// (cahier des charges, section 5.1).
 
 const fs = require('fs');
 const readline = require('readline');
-const colors = require('colors');
+require('colors');
+const cli = require('@caporal/core').default;
+
+const { version } = require('./package.json');
 const conflits = require('./conflits.js');
 const modifier = require('./modifier.js');
+const stats = require('./stats.js');
 
-// Dossier des plannings utilisé quand la commande n'en reçoit pas.
+// Dossier des plannings utilisé par défaut par les commandes modifier et stats.
 const DOSSIER_PLANNINGS = './data_SujetA';
 
-// Pose une question (o/n) dans le terminal. Toute autre réponse que "o",
-// ou l'absence de réponse, vaut "non".
+function erreur(message) {
+	console.error(`Erreur : ${message}`.red);
+	process.exitCode = 1;
+}
+
+// Pose une question fermée dans le terminal. Toute réponse autre que "o",
+// y compris l'absence de réponse, vaut "non".
 function confirmer(question) {
 	return new Promise(resolve => {
 		const rl = readline.createInterface({ input: process.stdin, output: process.stdout });
@@ -21,20 +31,12 @@ function confirmer(question) {
 	});
 }
 
-// vega et vega-lite ne se chargent plus avec require() (modules ESM) :
-// la SPEC_8 devra utiliser `await import('vega')`.
-
-const cli = require('@caporal/core').default;
-
-// "--semaine 20" donne [20, 20], "--semaines 21-52" donne [21, 52].
-// Renvoie null si le numéro est invalide.
+// "--semaine 20" donne [20, 20] et "--semaines 21-52" donne [21, 52].
+// Renvoie null si la saisie n'est pas une semaine ou une plage valide.
 function lirePlageSemaines(options) {
-	let m;
-	if (options.semaines !== undefined) {
-		m = String(options.semaines).trim().match(/^(\d{1,2})-(\d{1,2})$/);
-	} else {
-		m = String(options.semaine).trim().match(/^(\d{1,2})()$/);
-	}
+	const texte = String(options.semaines !== undefined ? options.semaines : options.semaine).trim();
+	const motif = options.semaines !== undefined ? /^(\d{1,2})-(\d{1,2})$/ : /^(\d{1,2})$/;
+	const m = texte.match(motif);
 	if (!m) return null;
 	const debut = Number(m[1]);
 	const fin = m[2] ? Number(m[2]) : debut;
@@ -43,33 +45,27 @@ function lirePlageSemaines(options) {
 }
 
 cli.name('adom')
-	.version('0.07')
+	.version(version)
 
 	// SPEC_4 - Détecter les conflits entre plannings (section 5.5)
-	.command('conflits', 'Detecter les conflits entre plannings de domiciles et d\'intervenants (SPEC_4)')
+	.command('conflits', "Detecter les conflits entre plannings de domiciles et d'intervenants (SPEC_4)")
 	.argument('<dossier>', 'Dossier de plannings .pla')
 	.option('--semaine <n>', 'Numero de semaine ISO a analyser')
 	.option('--semaines <a-b>', 'Plage de semaines a analyser, par exemple 21-52')
 	.action(({ args, options }) => {
 		if (options.semaine === undefined && options.semaines === undefined) {
-			console.error('Erreur : indiquez --semaine <n> ou --semaines <a-b>.'.red);
-			process.exitCode = 1;
-			return;
+			return erreur('Indiquez --semaine <n> ou --semaines <a-b>.');
 		}
 		const plage = lirePlageSemaines(options);
 		if (!plage) {
-			console.error(`Erreur : numero de semaine invalide (attendu entre 1 et ${conflits.SEMAINE_MAX}, par exemple --semaine 20 ou --semaines 21-52).`.red);
-			process.exitCode = 1;
-			return;
+			return erreur(`Numero de semaine invalide (attendu entre 1 et ${conflits.SEMAINE_MAX}, par exemple --semaine 20 ou --semaines 21-52).`);
 		}
 
 		let charge;
 		try {
 			charge = conflits.chargerDossier(args.dossier);
 		} catch (e) {
-			console.error(`Erreur : ${e.message}`.red);
-			process.exitCode = 1;
-			return;
+			return erreur(e.message);
 		}
 
 		let total = 0;
@@ -108,24 +104,19 @@ cli.name('adom')
 	.option('--supprimer', 'Supprimer les interventions du creneau')
 	.option('--jour <jour>', 'Jour de la semaine (lundi a dimanche)')
 	.option('--de <HH:MM>', 'Heure de debut (multiple de 30 minutes)')
-	.option('-a <HH:MM>', 'Heure de fin, ecrite --a HH:MM comme dans le cahier (multiple de 30 minutes)')
+	.option('-a <HH:MM>', 'Heure de fin, saisie sous la forme --a HH:MM (multiple de 30 minutes)')
 	.option('--sortie <fichier.pla>', 'Fichier .pla a ecrire (par defaut, le fichier modifie)')
 	.option('--dossier <dossier>', 'Dossier des autres plannings a verifier', { default: DOSSIER_PLANNINGS })
 	.action(async ({ args, options }) => {
-		const erreur = message => {
-			console.error(`Erreur : ${message}`.red);
-			process.exitCode = 1;
-		};
-
 		const ajout = options.ajouter !== undefined;
 		if (ajout === Boolean(options.supprimer)) {
-			return erreur('indiquez une action : --ajouter "<texte>" ou --supprimer.');
+			return erreur('Indiquez une action : --ajouter "<texte>" ou --supprimer.');
 		}
 		for (const nom of ['jour', 'de', 'a']) {
-			if (options[nom] === undefined) return erreur(`parametre manquant : --${nom}.`);
+			if (options[nom] === undefined) return erreur(`Parametre manquant : --${nom}.`);
 		}
 		if (options.sortie !== undefined && !String(options.sortie).endsWith('.pla')) {
-			return erreur('le fichier de sortie doit avoir l\'extension .pla.');
+			return erreur("Le fichier de sortie doit avoir l'extension .pla.");
 		}
 
 		let resultat;
@@ -153,12 +144,12 @@ cli.name('adom')
 		}
 		if (ajout) console.log('Aucun conflit detecte.'.green);
 
-		// SPEC_NF_6 : jamais d'écrasement sans confirmation explicite
+		// SPEC_NF_6 : aucun fichier existant n'est remplacé sans confirmation explicite.
 		const sortie = options.sortie !== undefined ? String(options.sortie) : resultat.chemin;
 		if (fs.existsSync(sortie)) {
-			const ok = await confirmer(`Le fichier ${sortie} existe deja et sera remplace. Confirmer ? (o/n) : `);
-			if (!ok) {
-				console.log('Modification annulee : aucun fichier n\'a ete modifie.');
+			const confirme = await confirmer(`Le fichier ${sortie} existe deja et sera remplace. Confirmer ? (o/n) : `);
+			if (!confirme) {
+				console.log("Modification annulee : aucun fichier n'a ete modifie.");
 				return;
 			}
 		}
@@ -166,14 +157,75 @@ cli.name('adom')
 		try {
 			modifier.enregistrer(sortie, resultat.contenu);
 		} catch (e) {
-			return erreur(`impossible d'ecrire ${sortie} (${e.message}).`);
+			return erreur(`Impossible d'ecrire ${sortie} (${e.message}).`);
 		}
 		console.log(resultat.resume);
 		console.log(`Fichier ${sortie} enregistre.`.green);
+	})
+
+	// SPEC_8 - Générer les visualisations du rapport d'activité (section 5.9)
+	.command('stats', "Generer un graphique du rapport d'activite d'un domicile (SPEC_8)")
+	.argument('<domicile>', 'Nom du domicile, par exemple Alberti')
+	.option('--type <type>', 'interventions-semaine ou intervenants-jour')
+	.option('--semaine <n>', 'Semaine ISO (pour intervenants-jour)')
+	.option('--sortie <fichier>', 'Fichier image a creer (.svg ou .png)')
+	.option('--annee <AAAA>', "Annee de reference, qui fixe le nombre de semaines ISO (52 ou 53) ; par defaut l'annee en cours")
+	.option('--dossier <dossier>', 'Dossier des plannings', { default: DOSSIER_PLANNINGS })
+	.action(async ({ args, options }) => {
+		const type = options.type;
+		if (type !== 'interventions-semaine' && type !== 'intervenants-jour') {
+			return erreur('Indiquez --type interventions-semaine ou --type intervenants-jour.');
+		}
+		if (options.sortie === undefined) return erreur('Parametre manquant : --sortie <fichier.svg|fichier.png>.');
+		const sortie = String(options.sortie);
+		if (!/\.(svg|png)$/i.test(sortie)) return erreur("Le fichier de sortie doit avoir l'extension .svg ou .png.");
+
+		const annee = options.annee === undefined ? new Date().getFullYear() : Number(options.annee);
+		if (!/^\d{4}$/.test(String(annee))) return erreur(`Annee invalide : "${options.annee}" (format AAAA).`);
+		const nbSemaines = stats.nombreSemainesISO(annee);
+
+		let fichiers;
+		try {
+			const charge = conflits.chargerDossier(String(options.dossier));
+			fichiers = stats.fichiersDuDomicile(String(args.domicile), charge.plannings, charge.rejets);
+		} catch (e) {
+			return erreur(e.message);
+		}
+		const nom = fichiers[0].nom;
+
+		let specification;
+		if (type === 'interventions-semaine') {
+			const valeurs = stats.interventionsParSemaine(fichiers, annee);
+			console.log(`Calcul du nombre d'interventions par semaine pour ${nom} (annee ${annee}, ${nbSemaines} semaines ISO) :`);
+			const textes = valeurs.map(v => `S${v.semaine} : ${v.interventions === null ? 'non couverte' : v.interventions}`);
+			for (let i = 0; i < textes.length; i += 10) console.log(textes.slice(i, i + 10).join(' | '));
+			specification = stats.graphiqueInterventionsSemaine(nom, annee, valeurs);
+		} else {
+			if (options.semaine === undefined) return erreur('Parametre manquant : --semaine <n>.');
+			const semaine = Number(options.semaine);
+			if (!Number.isInteger(semaine) || semaine < 1 || semaine > nbSemaines) {
+				return erreur(`Numero de semaine invalide : ${options.semaine} (l'annee ${annee} compte ${nbSemaines} semaines ISO).`);
+			}
+			const modele = stats.modeleDeLaSemaine(fichiers, semaine);
+			if (!modele) return erreur(`Aucun planning de ${nom} ne couvre la semaine ${semaine}.`);
+
+			const valeurs = stats.intervenantsParJour(modele);
+			console.log(`Calcul du nombre d'intervenants par jour pour ${nom} (semaine ${semaine}) :`);
+			const joursAffiches = stats.JOURS.map(j => j.charAt(0).toUpperCase() + j.slice(1));
+			console.log(valeurs.map((n, i) => `${joursAffiches[i]} : ${n}`).join(' | '));
+			specification = stats.graphiqueIntervenantsJour(nom, semaine, valeurs);
+		}
+
+		try {
+			await stats.exporterGraphique(specification, sortie);
+		} catch (e) {
+			return erreur(`Impossible d'enregistrer le graphique ${sortie} : ${e.message}`);
+		}
+		console.log(`Graphique enregistre dans ${sortie}`);
 	});
 
-// Le cahier écrit l'heure de fin "--a HH:MM", mais Caporal refuse une option
-// longue d'une seule lettre : "--a" est donc transmis sous la forme "-a".
+// Le cahier des charges note l'heure de fin "--a HH:MM", mais Caporal refuse
+// une option longue d'une seule lettre : "--a" est transmis sous la forme "-a".
 const argv = process.argv.slice(2).flatMap(arg => {
 	if (arg === '--a') return ['-a'];
 	if (arg.startsWith('--a=')) return ['-a', arg.slice(4)];

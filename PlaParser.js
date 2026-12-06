@@ -8,11 +8,16 @@ var PlaParser = function(type, sTokenize, sParsedSymb) {
     this.lineNumber = 0;
     this.header = null;
     this.grid = [];
+    this.errors = [];
+    // À true, les erreurs sont seulement gardées dans this.errors.
+    this.silent = false;
 };
 
 PlaParser.prototype.errMsg = function(msg) {
     this.errorCount++;
-    console.log(`[ERREUR] Ligne ${this.lineNumber} : ${msg}`);
+    const message = `Ligne ${this.lineNumber} : ${msg}`;
+    this.errors.push(message);
+    if (!this.silent) console.log(`[ERREUR] ${message}`);
 };
 
 PlaParser.prototype.tokenize = function(data) {
@@ -73,11 +78,19 @@ PlaParser.prototype.grille = function(lines) {
 
 PlaParser.prototype.ligneCreneau = function(lines) {
     const line = this.next(lines);
-    const parts = line.split(';');
-    if (parts.length !== 8 || parts[7] !== '') {
-        return this.errMsg(`Nombre de cellules ou séparateur ';' invalide (trouvé ${parts.length - 1} cellules)`);
+    // Chaque cellule est suivie d'un ';' : on retire le dernier avant de découper.
+    const finale = line.endsWith(';');
+    const parts = (finale ? line.slice(0, -1) : line).split(';');
+    if (parts.length > 7) {
+        return this.errMsg(`valeur surnumeraire "${parts.slice(7).join(';')}" apres la 7e cellule`);
     }
-    const cellules = parts.slice(0, 7).map((raw) => this.cellule(raw.trim()));
+    if (parts.length < 7) {
+        return this.errMsg(`${parts.length} cellule(s) au lieu de 7`);
+    }
+    if (!finale) {
+        return this.errMsg(`point-virgule manquant apres la 7e cellule`);
+    }
+    const cellules = parts.map((raw) => this.cellule(raw.trim()));
     this.grid.push(cellules);
 };
 
@@ -90,15 +103,15 @@ PlaParser.prototype.cellule = function(val) {
             this.errMsg(`Cellule Dom invalide : "${val}"`);
             return null;
         }
-        return { service: match[1], prestataire: match[2], brut: val };
+        return { service: match[1], prestataire: match[2], texte: val };
     } else {
-        if (val === 'Indisponible') return { indisponible: true, brut: val };
+        if (val === 'Indisponible') return { indisponible: true, texte: val };
         const match = val.match(/^(M\.|Mme\.|Mme) (.+?) \((.+)\)$/);
         if (!match) {
             this.errMsg(`Cellule Int invalide : "${val}"`);
             return null;
         }
-        return { beneficiaire: `${match[1]} ${match[2]}`, adresse: match[3], brut: val };
+        return { beneficiaire: `${match[1]} ${match[2]}`, adresse: match[3], texte: val };
     }
 };
 

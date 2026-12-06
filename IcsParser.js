@@ -63,7 +63,7 @@ IcsParser.prototype.parse = function(data) {
 IcsParser.prototype.errMsg = function(msg, input) {
     this.errorCount++;
     var nextTok = (input && input.length > 0) ? input[0].name : 'EOF';
-    console.log("Parsing Error ! on " + nextTok + " -- msg : " + msg);
+    console.log("Erreur d'analyse sur " + nextTok + " : " + msg);
 };
 
 IcsParser.prototype.next = function(input) {
@@ -86,7 +86,7 @@ IcsParser.prototype.expect = function(s, input) {
         this.next(input);
         return true;
     } else {
-        this.errMsg("symbol " + s + " doesn't match", input);
+        this.errMsg("symbole " + s + " attendu", input);
         return false;
     }
 };
@@ -197,6 +197,7 @@ IcsParser.prototype.eventprop = function(input, ev) {
             break;
         case "DTEND":
             ev.dtend = tok.value.trim();
+            if (tok.params.TZID) ev.tzidFin = tok.params.TZID;
             break;
         case "DURATION":
             ev.duration = tok.value.trim();
@@ -214,10 +215,10 @@ IcsParser.prototype.eventprop = function(input, ev) {
             ev.rrule = tok.value.trim();
             break;
         case "RDATE":
-            ev.rdate = ev.rdate.concat(tok.value.split(','));
+            ev.rdate = ev.rdate.concat(tok.value.split(',').map(v => ({ valeur: v, tzid: tok.params.TZID || null })));
             break;
         case "EXDATE":
-            ev.exdate = ev.exdate.concat(tok.value.split(','));
+            ev.exdate = ev.exdate.concat(tok.value.split(',').map(v => ({ valeur: v, tzid: tok.params.TZID || null })));
             break;
         default:
             break;

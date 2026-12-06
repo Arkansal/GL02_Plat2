@@ -7,23 +7,33 @@ const VEvent = require('./VEvent.js');
 
 const JOUR_MS = 24 * 3600 * 1000;
 
-const heureParis = new Intl.DateTimeFormat('en-US', {
-    timeZone: 'Europe/Paris', hourCycle: 'h23',
-    year: 'numeric', month: '2-digit', day: '2-digit',
-    hour: '2-digit', minute: '2-digit', second: '2-digit'
-});
+const formateurs = {};
 
-function decalageParis(ts) {
+// Lève une RangeError si le fuseau est inconnu.
+function partiesLocales(tz, ts) {
+    formateurs[tz] = formateurs[tz] || new Intl.DateTimeFormat('en-US', {
+        timeZone: tz, hourCycle: 'h23',
+        year: 'numeric', month: '2-digit', day: '2-digit',
+        hour: '2-digit', minute: '2-digit', second: '2-digit'
+    });
     const p = {};
-    heureParis.formatToParts(new Date(ts)).forEach((x) => { p[x.type] = Number(x.value); });
-    return Date.UTC(p.year, p.month - 1, p.day, p.hour, p.minute, p.second) - ts;
+    formateurs[tz].formatToParts(new Date(ts)).forEach((x) => { p[x.type] = Number(x.value); });
+    return p;
+}
+
+function localVersUtc(tz, a, mo, j, h, mi) {
+    const local = Date.UTC(a, mo, j, h, mi);
+    const decalage = (ts) => {
+        const p = partiesLocales(tz, ts);
+        return Date.UTC(p.year, p.month - 1, p.day, p.hour, p.minute, p.second) - ts;
+    };
+    let utc = local - decalage(local);
+    utc = local - decalage(utc); // 2e passe : corrige si on a franchi un changement d'heure
+    return new Date(utc);
 }
 
 function parisVersUtc(a, mo, j, h, mi) {
-    const local = Date.UTC(a, mo, j, h, mi);
-    let utc = local - decalageParis(local);
-    utc = local - decalageParis(utc); // 2e passe : corrige si on a franchi un changement d'heure
-    return new Date(utc);
+    return localVersUtc('Europe/Paris', a, mo, j, h, mi);
 }
 
 function lundiIso(annee, semaine) {
@@ -60,7 +70,7 @@ function chargerModele(fichier) {
 
     const parser = new PlaParser(m[3], false, false);
     parser.parse(fs.readFileSync(fichier, 'utf8'));
-    if (parser.errorCount > 0) throw new Error(`Fichier ${fichier} mal formé (${parser.errorCount} erreur(s)), export annulé`);
+    if (parser.errorCount > 0) throw new Error(`Fichier ${fichier} mal formé (${parser.errorCount} erreur(s))`);
 
     const debut = Number(m[1]);
     return {
@@ -163,4 +173,7 @@ function exporterIcs(fichiers, jours, maintenant = new Date()) {
     return { ics, entite, nbEvenements: evenements.length, nbCreneaux, nonCouvertes };
 }
 
-module.exports = { exporterIcs, joursDesSemaines, joursEntre, semaineIso, nbSemainesIso, lundiIso, parisVersUtc, plier };
+module.exports = {
+    exporterIcs, joursDesSemaines, joursEntre, semaineIso, nbSemainesIso, lundiIso,
+    parisVersUtc, localVersUtc, partiesLocales, plier, chargerModele, lireDate
+};

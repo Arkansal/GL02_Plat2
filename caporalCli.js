@@ -3,6 +3,8 @@ const colors = require('colors');
 const PlaParser = require('./PlaParser.js');
 const IcsParser = require('./IcsParser.js');
 const IcsExporter = require('./IcsExporter.js');
+const IcsImporter = require('./IcsImporter.js');
+const readline = require('readline/promises');
 
 const vg = require('vega');
 const vegalite = require('vega-lite');
@@ -76,6 +78,64 @@ cli.version('pla-parser-cli')
 		}
 		logger.info(`Fichier ${options.sortie} genere avec succes (${res.nbEvenements} evenements exportes en UTC, ${res.nbCreneaux} creneaux regroupes).`.green);
 	})
+
+	// SPEC_7 : importer-ics
+	.command('importer-ics', "Importer le calendrier .ics d'un intervenant liberal dans un nouveau planning .pla")
+	.argument('<fichier>', 'Fichier .ics a importer')
+	.option('--intervenant <nom>', 'Intervenant concerne (ex. "C. Gross")', { validator: cli.STRING, required: true })
+	.option('--du <AAAA-MM-JJ>', "Debut de la periode d'importation", { validator: cli.STRING, required: true })
+	.option('--au <AAAA-MM-JJ>', "Fin de la periode d'importation", { validator: cli.STRING, required: true })
+	.option('--sortie <dossier>', 'Dossier ou creer le nouveau planning .pla', { validator: cli.STRING, required: true })
+	.option('--plannings <dossier>', 'Dossier des plannings .pla existants (pour les conflits)', { validator: cli.STRING, default: '.' })
+	.option('--metier <metier>', "Metier de l'intervenant s'il n'a encore aucun planning", { validator: cli.STRING })
+	.action(async ({ args, options, logger }) => {
+		if (!args.fichier.endsWith('.ics')) return logger.error("Le fichier a importer doit avoir l'extension .ics".red);
+		if (!fs.existsSync(args.fichier)) return logger.error(`Fichier introuvable : ${args.fichier}`.red);
+
+		let analyse, preparation;
+		try {
+			analyse = IcsImporter.analyserIcs(fs.readFileSync(args.fichier, 'utf8'), options.du, options.au);
+		} catch (e) {
+			return logger.error(`${e.message}. Fichier refuse.`.red);
+		}
+
+		logger.info(`Analyse de ${args.fichier} : ${analyse.nbDetectes} evenements VEVENT trouves.`);
+		if (analyse.nbInvalides) logger.warn(`[REJET] ${analyse.nbInvalides} evenement(s) invalide(s) (UID, DTSTAMP ou DTSTART manquant/incoherent).`.yellow);
+		for (const evt of analyse.evenements) {
+			logger.info(`- Evenement ${evt.numero} : "${evt.summary}" ${evt.libelle || ''}`);
+			evt.avertissements.forEach((a) => logger.warn(`  [AVERTISSEMENT] ${a}`.yellow));
+			if (evt.rejet) logger.warn(`  [REJET] ${evt.rejet}`.red);
+		}
+
+		try {
+			const { modeles, ignores } = IcsImporter.chargerPlannings(options.plannings);
+			ignores.forEach((f) => logger.warn(`Planning ignore pour la verification des conflits : ${f.message}`.yellow));
+			preparation = IcsImporter.preparerImport(analyse, options.intervenant, modeles, options.metier);
+		} catch (e) {
+			return logger.error(e.message.red);
+		}
+		preparation.conflits.forEach((c) => logger.warn(
+			`[CONFLIT] Evenement ${c.evenement}, ${c.jour} ${c.heure} : creneau deja occupe par "${c.texte}" (${c.source}). Occurrence non importee.`.red));
+
+		const importables = analyse.evenements.filter((e) => e.importees > 0).length;
+		const avertis = analyse.evenements.filter((e) => e.avertissements.length).length;
+		const rejetes = analyse.evenements.filter((e) => e.rejet).length + analyse.nbInvalides;
+		logger.info(`Recapitulatif : ${analyse.nbDetectes} detectes, ${importables} importable(s), ${avertis} avertissement(s), ${rejetes} rejete(s), ${preparation.conflits.length} conflit(s).`);
+		if (!preparation.semaines.length) return logger.warn("Aucun creneau a importer : aucun fichier cree.".yellow);
+
+		const rl = readline.createInterface({ input: process.stdin, output: process.stdout });
+		const reponse = (await rl.question("Confirmer l'integration dans le planning ? (o/n) : ")).trim().toLowerCase();
+		rl.close();
+		if (reponse !== 'o') return logger.warn("Importation annulee : aucun fichier modifie.".yellow);
+
+		try {
+			const crees = IcsImporter.ecrireImport(preparation, options.sortie);
+			crees.forEach((c) => logger.info(`Importation terminee : fichier ${c.chemin} cree (semaine ${c.semaine}).`.green));
+		} catch (e) {
+			return logger.error(e.message.red);
+		}
+	})
+
 
 
 	

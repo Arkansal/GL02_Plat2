@@ -69,6 +69,7 @@ function chargerModele(fichier) {
     if (!fs.existsSync(fichier)) throw new Error(`Fichier introuvable : ${fichier}`);
 
     const parser = new PlaParser(m[3], false, false);
+    parser.silent = true;
     parser.parse(fs.readFileSync(fichier, 'utf8'));
     if (parser.errorCount > 0) throw new Error(`Fichier ${fichier} mal formé (${parser.errorCount} erreur(s))`);
 
@@ -146,14 +147,14 @@ function exporterIcs(fichiers, jours, maintenant = new Date()) {
             const cellule = modele.grid[k][j];
             if (!cellule) { k++; continue; }
             let fin = k + 1;
-            while (fin < 48 && modele.grid[fin][j] && modele.grid[fin][j].brut === cellule.brut) fin++;
+            while (fin < 48 && modele.grid[fin][j] && modele.grid[fin][j].texte === cellule.texte) fin++;
 
             const ev = new VEvent();
             ev.uid = `${annee}W${String(semaine).padStart(2, '0')}-${j + 1}-${k}-${empreinte}@adom-tiloint`;
             ev.dtstamp = formatUtc(maintenant);
             ev.dtstart = heure(k);
             ev.dtend = heure(fin); // fin = 48 -> 24h00, normalisé au lendemain 00h00 par Date.UTC
-            ev.summary = cellule.brut;
+            ev.summary = cellule.texte;
             ev.location = modele.type === 'Dom' ? modele.header.adresse : cellule.adresse || null;
             ev.description = `Planning ${modele.type === 'Dom' ? 'domicile de' : 'intervenant'} ${entite} (modele ${modele.nom})`;
             evenements.push(ev);

@@ -168,7 +168,7 @@ describe("SPEC_7 - Import du calendrier iCalendar d'un intervenant libéral", fu
 
         beforeAll(function () {
             const exp = require('../IcsExporter.js');
-            this.modeles = [exp.chargerModele(path.join(this.racine, 'planningInterv', 'S21_52_Int_Gross.pla'))];
+            this.modeles = [exp.chargerModele(path.join(this.racine, 'data_SujetA', 'planningInterv', 'S21_52_Int_Gross.pla'))];
         });
 
         it("garde le planning existant de la semaine et y ajoute l'intervention importée", function () {
@@ -178,8 +178,8 @@ describe("SPEC_7 - Import du calendrier iCalendar d'un intervenant libéral", fu
             expect(prep.semaines.length).toBe(1);
             expect(prep.semaines[0].nomFichier).toBe('S45_Int_Gross.pla');
             const grid = prep.semaines[0].grid;
-            expect(grid[18][3].brut).toBe('M. Dumont (7, rue Tierce, 99120 Yers)');
-            expect(grid[13][3].brut).toBe('M. Jeannot (5, rue Parnas, 99117 Tiloint)');
+            expect(grid[18][3].texte).toBe('M. Dumont (7, rue Tierce, 99120 Yers)');
+            expect(grid[13][3].texte).toBe('M. Jeannot (5, rue Parnas, 99117 Tiloint)');
         });
 
         it("signale un conflit avec le planning existant et n'écrase rien", function () {
@@ -193,7 +193,7 @@ describe("SPEC_7 - Import du calendrier iCalendar d'un intervenant libéral", fu
 
         it("signale un conflit avec un planning de domicile où l'intervenant est prévu", function () {
             const grid = Array.from({ length: 48 }, () => Array(7).fill(null));
-            grid[20][3] = { service: 'Infirmière', prestataire: 'C. Gross', brut: 'Infirmière (C. Gross)' };
+            grid[20][3] = { service: 'Infirmière', prestataire: 'C. Gross', texte: 'Infirmière (C. Gross)' };
             const domicile = { type: 'Dom', debut: 1, fin: 52, fichier: 'S1_52_Dom_Test.pla', header: { civilite: 'M.', nom: 'Test' }, grid };
             const analyse = this.analyser(['DTSTART:20261105T100000', 'DTEND:20261105T103000']);
             const prep = this.imp.preparerImport(analyse, 'C. Gross', this.modeles.concat([domicile]));
@@ -204,7 +204,7 @@ describe("SPEC_7 - Import du calendrier iCalendar d'un intervenant libéral", fu
         it("remplace un texte libre par Indisponible (protection des données)", function () {
             const analyse = this.analyser(['DTSTART:20261105T090000', 'DTEND:20261105T093000', 'SUMMARY:Dentiste perso']);
             const prep = this.imp.preparerImport(analyse, 'C. Gross', this.modeles);
-            expect(prep.semaines[0].grid[18][3].brut).toBe('Indisponible');
+            expect(prep.semaines[0].grid[18][3].texte).toBe('Indisponible');
         });
 
         it("demande le métier d'un intervenant sans planning existant", function () {
@@ -223,7 +223,7 @@ describe("SPEC_7 - Import du calendrier iCalendar d'un intervenant libéral", fu
         beforeEach(function () {
             this.dossier = fs.mkdtempSync(path.join(os.tmpdir(), 'spec7-'));
             const exp = require('../IcsExporter.js');
-            const modeles = [exp.chargerModele(path.join(this.racine, 'planningInterv', 'S21_52_Int_Gross.pla'))];
+            const modeles = [exp.chargerModele(path.join(this.racine, 'data_SujetA', 'planningInterv', 'S21_52_Int_Gross.pla'))];
             const analyse = this.analyser(['DTSTART:20261105T090000', 'DTEND:20261105T100000', 'SUMMARY:M. Dumont (7\\, rue Tierce\\, 99120 Yers)']);
             this.prep = this.imp.preparerImport(analyse, 'C. Gross', modeles);
         });
@@ -241,7 +241,7 @@ describe("SPEC_7 - Import du calendrier iCalendar d'un intervenant libéral", fu
             const parser = new this.PlaParser('Int', false, false);
             parser.parse(contenu);
             expect(parser.errorCount).toBe(0);
-            expect(parser.grid[18][3].brut).toBe('M. Dumont (7, rue Tierce, 99120 Yers)');
+            expect(parser.grid[18][3].texte).toBe('M. Dumont (7, rue Tierce, 99120 Yers)');
         });
 
         it("refuse d'écraser un fichier existant et ne modifie rien", function () {

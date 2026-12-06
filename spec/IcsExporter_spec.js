@@ -4,8 +4,8 @@ describe("SPEC_6 - Export d'un planning .pla au format iCalendar", function () {
 
     beforeAll(function () {
         this.exp = require('../IcsExporter.js');
-        this.dom = (f) => path.join(__dirname, '..', 'planningDom', f);
-        this.int = (f) => path.join(__dirname, '..', 'planningInterv', f);
+        this.dom = (f) => path.join(__dirname, '..', 'data_SujetA', 'planningDom', f);
+        this.int = (f) => path.join(__dirname, '..', 'data_SujetA', 'planningInterv', f);
     });
 
     describe("calcul des semaines ISO 8601", function () {

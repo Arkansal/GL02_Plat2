@@ -268,11 +268,11 @@ function preparerImport(analyse, intervenant, modeles, metier) {
     const occupation = (jour, k) => {
         const s = semaineDe(jour);
         const j = jourSemaine(jour);
-        if (s.grid[k][j]) return { texte: s.grid[k][j].brut, source: s.sources[k][j] };
+        if (s.grid[k][j]) return { texte: s.grid[k][j].texte, source: s.sources[k][j] };
         for (const m of domiciles) {
             const c = s.semaine >= m.debut && s.semaine <= m.fin && m.grid[k][j];
             if (c && c.prestataire === intervenant) {
-                return { texte: `${c.brut} chez ${m.header.civilite} ${m.header.nom}`, source: `${path.basename(m.fichier)}, ligne ${k + 3}` };
+                return { texte: `${c.texte} chez ${m.header.civilite} ${m.header.nom}`, source: `${path.basename(m.fichier)}, ligne ${k + 3}` };
             }
         }
         return null;
@@ -290,7 +290,7 @@ function preparerImport(analyse, intervenant, modeles, metier) {
             }
             for (const x of occ.creneaux) {
                 const s = semaineDe(x.jour);
-                s.grid[x.k][jourSemaine(x.jour)] = { brut: evt.cellule };
+                s.grid[x.k][jourSemaine(x.jour)] = { texte: evt.cellule };
                 s.sources[x.k][jourSemaine(x.jour)] = `import (evenement ${evt.numero})`;
                 s.modifiee = true;
             }
@@ -308,7 +308,7 @@ function preparerImport(analyse, intervenant, modeles, metier) {
 // Format PlanInfo : en-tête, ligne des jours, 48 lignes de 7 cellules suivies de « ; », CRLF, pas de saut final.
 function grilleVersPla(enTete, grid) {
     const lignes = [enTete, JOURS.join(';')];
-    for (const ligne of grid) lignes.push(ligne.map((c) => (c ? c.brut : 'vide') + ';').join(''));
+    for (const ligne of grid) lignes.push(ligne.map((c) => (c ? c.texte : 'vide') + ';').join(''));
     return lignes.join('\r\n');
 }
 

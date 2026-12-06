@@ -11,6 +11,7 @@ var VEvent = function() {
     this.rdate = [];
     this.exdate = [];
     this.tzid = null;
+    this.tzidFin = null;
     this.isAllDay = false;
 };
 
@@ -35,7 +36,9 @@ VEvent.escapeText = function(text) {
 VEvent.prototype.isValid = function(isExport) {
     if (!this.uid || !this.dtstamp || !this.dtstart) return false;
     if (isExport && !this.dtend) return false;
-    if (this.dtend && this.dtend <= this.dtstart) return false;
+    // Comparaison textuelle valable seulement si début et fin sont dans le même fuseau.
+    var memeFuseau = this.tzidFin === this.tzid && /Z$/.test(this.dtend) === /Z$/.test(this.dtstart);
+    if (this.dtend && memeFuseau && this.dtend <= this.dtstart) return false;
     return true;
 };
 

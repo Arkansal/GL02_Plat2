@@ -1,16 +1,12 @@
-// SPEC_4 : détecter les conflits entre plannings (cahier des charges, section 5.5)
-//
-// Pour chaque semaine analysée, les grilles des domiciles et des intervenants
-// qui la couvrent sont comparées créneau par créneau :
-//   1. ubiquité : un même intervenant apparaît au même jour et au même créneau
-//      dans deux domiciles différents ;
-//   2. double affectation : deux plannings d'intervenants différents prévoient
-//      une intervention chez le même bénéficiaire au même jour et au même créneau ;
-//   3. incohérence entre vues : l'intervenant I est noté chez le domicile D sur
-//      un créneau dans l'un des deux fichiers, mais pas dans l'autre.
-//
-// Le module ne produit aucun affichage : il renvoie des données, mises en
-// forme par la CLI, afin de pouvoir être réutilisé ailleurs (SPEC_NF_1).
+// SPEC_4 : détection des conflits entre plannings (cahier des charges, section 5.5).
+// Les plannings des domiciles et des intervenants qui couvrent une même semaine
+// sont comparés créneau par créneau. Trois cas sont signalés :
+// - ubiquité : un intervenant est noté dans deux domiciles au même créneau ;
+// - double affectation : deux intervenants sont notés chez le même bénéficiaire
+//   au même créneau ;
+// - incohérence entre vues : un intervenant est noté chez un domicile dans l'un
+//   des deux fichiers, mais pas dans l'autre.
+// Le module renvoie des données ; l'affichage est fait par adom.js (SPEC_NF_1).
 
 const fs = require('fs');
 const path = require('path');
@@ -48,10 +44,6 @@ function enumerer(elements) {
     if (elements.length <= 1) return elements.join('');
     return elements.slice(0, -1).join(', ') + ' et ' + elements[elements.length - 1];
 }
-
-// ---------------------------------------------------------------------
-// Chargement (s'appuie sur le parseur de SPEC_1)
-// ---------------------------------------------------------------------
 
 // Renvoie { planning } si le fichier est valide, sinon { erreur }. En cas
 // d'erreur, la plage de semaines, le type et le nom sont ajoutés lorsque le
@@ -131,10 +123,6 @@ function chargerDossier(chemin) {
     return { plannings, rejets };
 }
 
-// ---------------------------------------------------------------------
-// Analyse d'une semaine
-// ---------------------------------------------------------------------
-
 // Renvoie { semaine, fichiers, avertissements, conflits }. Les fichiers
 // rejetés qui couvrent la semaine sont signalés dans les avertissements.
 function analyserSemaine(plannings, semaine, rejets = []) {
@@ -174,7 +162,7 @@ function analyserSemaine(plannings, semaine, rejets = []) {
     for (let jour = 0; jour < 7; jour++) {
         for (let k = 0; k < NB_CRENEAUX; k++) {
 
-            // 1. Conflit d'ubiquité (intervenant)
+            // Ubiquité
             const domicilesParIntervenant = new Map();
             for (const d of doms) {
                 const c = d.grille[k][jour];
@@ -193,7 +181,7 @@ function analyserSemaine(plannings, semaine, rejets = []) {
                 });
             }
 
-            // 2. Conflit de double affectation (domicile)
+            // Double affectation
             const intervenantsParBeneficiaire = new Map();
             for (const i of ints) {
                 const c = i.grille[k][jour];
@@ -212,7 +200,7 @@ function analyserSemaine(plannings, semaine, rejets = []) {
                 });
             }
 
-            // 3. Incohérence entre vues
+            // Incohérence entre vues
             for (const d of doms) {
                 for (const i of ints) {
                     const cd = d.grille[k][jour];
@@ -231,10 +219,6 @@ function analyserSemaine(plannings, semaine, rejets = []) {
     }
     return resultat;
 }
-
-// ---------------------------------------------------------------------
-// Affichage d'un conflit (type, semaine, jour, créneau, fichiers, ligne)
-// ---------------------------------------------------------------------
 
 const LIBELLES = {
     UBIQUITE: 'UBIQUITE',

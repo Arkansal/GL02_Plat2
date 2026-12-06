@@ -1,16 +1,9 @@
-// SPEC_5 : ajouter ou supprimer une intervention avec contrôle de non-conflit
-// (cahier des charges, section 5.6)
-//
-// Traitements :
-//   1. vérification du texte de la cellule selon le format du planning ;
-//   2. conversion des heures de début et de fin en indices de lignes (3 à 50) ;
-//   3. ajout : les cellules visées doivent valoir "vide" ; la modification est
-//      simulée en mémoire, puis soumise à la vérification des conflits (SPEC_4) ;
-//   4. suppression : les cellules visées sont remplacées par "vide" ;
-//   5. écriture de la grille mise à jour au format .pla (50 lignes, séparateurs ;).
-//
-// Le module prépare le nouveau contenu sans l'écrire : l'écriture est faite
-// par la CLI, après confirmation de l'utilisateur (SPEC_NF_6).
+// SPEC_5 : ajout ou suppression d'une intervention sans conflit
+// (cahier des charges, section 5.6).
+// Le texte ajouté est contrôlé avec la grammaire ABNF du format .pla, puis la
+// modification est simulée en mémoire et soumise à la détection des conflits
+// de SPEC_4. Le nouveau contenu est renvoyé sans être écrit : adom.js l'écrit
+// après confirmation (SPEC_NF_6).
 
 const fs = require('fs');
 const path = require('path');
@@ -19,10 +12,7 @@ const {
     lirePlanning, chargerDossier, analyserSemaine, formaterConflit
 } = require('./conflits.js');
 
-// ---------------------------------------------------------------------
-// 1. Format des cellules (grammaire ABNF du format .pla, section 5.10.1)
-// ---------------------------------------------------------------------
-
+// Grammaire ABNF des cellules (section 5.10.1)
 const LETTRE = '[A-Za-z\\u00C0-\\u00D6\\u00D8-\\u00F6\\u00F8-\\u00FF]';
 const MOT = `${LETTRE}(?:${LETTRE}|[-'])*`;
 const NOM = `${MOT}(?: ${MOT})*`;
@@ -43,10 +33,6 @@ function celluleConforme(type, texte) {
     return BENEFICIAIRE.test(texte) || texte === 'Indisponible';
 }
 
-// ---------------------------------------------------------------------
-// 2. Horaires
-// ---------------------------------------------------------------------
-
 // "06:30" donne l'indice de créneau 13. Une fin à "00:00" ou "24:00" vaut
 // minuit (indice 48). Renvoie null si l'horaire n'est pas un multiple de 30 min.
 function indiceHoraire(texte, estFin) {
@@ -59,10 +45,6 @@ function indiceHoraire(texte, estFin) {
     if (h > 23) return null;
     return h * 2 + min / 30;
 }
-
-// ---------------------------------------------------------------------
-// Recherche du fichier ciblé
-// ---------------------------------------------------------------------
 
 // La cible est un chemin, un nom de fichier cherché dans le dossier de
 // plannings, ou le nom d'une personne ("Alberti", "C. Gross").
@@ -90,10 +72,6 @@ function trouverFichier(cible, dossier) {
     }
     return trouves[0];
 }
-
-// ---------------------------------------------------------------------
-// Messages de refus
-// ---------------------------------------------------------------------
 
 // "M. Jeannot (5, rue Parnas, 99117 Tiloint)" donne "M. Jeannot".
 function nomBeneficiaire(cellule) {
@@ -169,10 +147,6 @@ function formaterRefus(refus, jour, semainesCible) {
     return messages;
 }
 
-// ---------------------------------------------------------------------
-// Préparation de la modification
-// ---------------------------------------------------------------------
-
 // options : { cible, dossier, action ('ajouter' | 'supprimer'), texte, jour, de, a }
 // Lève une Error pour une entrée invalide. Sinon renvoie :
 //   { refus: [messages], verification, avertissements }  si l'opération est refusée ;
@@ -180,7 +154,6 @@ function formaterRefus(refus, jour, semainesCible) {
 function preparerModification(options) {
     const { action, dossier } = options;
 
-    // Entrées
     const chemin = trouverFichier(options.cible, dossier);
     const original = fs.readFileSync(chemin, 'utf8');
     const lu = lirePlanning(chemin, original);
@@ -210,7 +183,7 @@ function preparerModification(options) {
         }
     }
 
-    // Modification des lignes 3 à 50 du fichier, le reste est recopié tel quel
+    // Seules les lignes 3 à 50 changent ; les autres sont recopiées telles quelles.
     const lignes = original.replace(/^\uFEFF/, '').replace(/\r?\n$/, '').split(/\r?\n/);
     const occupes = [];
     let dejaVides = 0;
@@ -233,7 +206,7 @@ function preparerModification(options) {
         return { chemin, contenu, resume: `Intervention supprimee ${quand} dans ${path.basename(chemin)}.`, avertissements: [] };
     }
 
-    // 3. Ajout : les cellules visées doivent valoir "vide"
+    // Un ajout ne peut porter que sur des cellules "vide".
     if (occupes.length > 0) {
         const refus = [];
         for (const contenuOccupe of new Set(occupes.map(o => o.contenu))) {
@@ -247,7 +220,7 @@ function preparerModification(options) {
         return { refus, avertissements: [] };
     }
 
-    // 3. Ajout : simulation en mémoire puis vérification des conflits (SPEC_4)
+    // Conflits créés par l'ajout : comparaison avant/après sur chaque semaine du fichier.
     const simule = lirePlanning(chemin, contenu).planning;
     const cheminAbsolu = path.resolve(chemin);
     let autres = [];
@@ -270,10 +243,9 @@ function preparerModification(options) {
         for (const c of analyserSemaine(apres, s).conflits) {
             if (existants.has(JSON.stringify(c))) continue;
 
-            // Incohérence avec une case vide de l'autre vue : l'autre planning
-            // n'a pas encore reçu l'intervention. Un refus bloquerait tout ajout,
-            // chaque vue attendant l'autre. L'ajout est donc accepté et le
-            // fichier à compléter est signalé.
+            // Incohérence face à une case vide de l'autre vue : l'ajout est
+            // accepté et le fichier à compléter est signalé. Sinon, aucune des
+            // deux vues ne pourrait être modifiée la première.
             if (c.type === 'INCOHERENCE') {
                 const autre = cible.type === 'Dom' ? c.intervenant : c.domicile;
                 if (autre.cellule === 'vide') {
@@ -306,8 +278,8 @@ function preparerModification(options) {
     };
 }
 
-// Écrit d'abord dans un fichier temporaire puis le renomme : en cas
-// d'erreur, le fichier de destination n'est jamais à moitié écrit.
+// Écriture dans un fichier temporaire, puis renommage : le fichier de
+// destination n'est jamais écrit à moitié.
 function enregistrer(sortie, contenu) {
     const temporaire = `${sortie}.${process.pid}.tmp`;
     try {

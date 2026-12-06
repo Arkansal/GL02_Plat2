@@ -1,7 +1,7 @@
 {
   "name": "adom-plannings",
   "version": "1.0.0",
-  "description": "Outil en ligne de commande pour traiter les plannings PlanInfo (.pla) de l'association Adom : conflits, modifications et graphiques d'activité",
+  "description": "Outil en ligne de commande pour traiter les plannings PlanInfo (.pla) de l'association Adom : validation, consultation, disponibilités, conflits, modifications, import et export iCalendar, graphiques d'activité",
   "homepage": "https://github.com/Arkansal/GL02_Plat2#readme",
   "bugs": {
     "url": "https://github.com/Arkansal/GL02_Plat2/issues"

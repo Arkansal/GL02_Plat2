@@ -1,4 +1,4 @@
-// PlaParser
+// Analyseur du format .pla (SPEC_1).
 
 var PlaParser = function(type, sTokenize, sParsedSymb) {
     this.type = type;

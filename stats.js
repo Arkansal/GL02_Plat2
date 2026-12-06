@@ -1,11 +1,9 @@
-// SPEC_8 : générer les visualisations du rapport d'activité (cahier, section 5.9)
-//
-// Deux graphiques en barres pour un domicile, produits avec Vega-Lite :
-//   1. interventions-semaine : nombre d'interventions pour chaque semaine ISO
-//      de l'année ; une semaine qu'aucun modèle ne couvre est marquée
-//      « non couverte » au lieu d'une barre à 0 ;
-//   2. intervenants-jour : nombre d'intervenants distincts chaque jour d'une
-//      semaine donnée (les prestataires notés entre parenthèses).
+// SPEC_8 : graphiques du rapport d'activité d'un domicile, produits avec
+// Vega-Lite (cahier des charges, section 5.9).
+// - interventions-semaine : interventions de chaque semaine ISO de l'année ;
+//   une semaine qu'aucun modèle ne couvre est marquée « non couverte » ;
+// - intervenants-jour : intervenants distincts chaque jour d'une semaine,
+//   d'après les prestataires notés entre parenthèses.
 
 const fs = require('fs');
 const { JOURS, NB_CRENEAUX, cle } = require('./conflits.js');
@@ -65,7 +63,7 @@ function compterInterventions(planning) {
     return total;
 }
 
-// 1. Nombre d'interventions par semaine ; null pour une semaine non couverte.
+// Nombre d'interventions par semaine ; null pour une semaine non couverte.
 function interventionsParSemaine(fichiers, annee) {
     const resultat = [];
     for (let semaine = 1; semaine <= nombreSemainesISO(annee); semaine++) {
@@ -75,7 +73,7 @@ function interventionsParSemaine(fichiers, annee) {
     return resultat;
 }
 
-// 2. Nombre d'intervenants distincts pour chaque jour, du lundi au dimanche.
+// Nombre d'intervenants distincts pour chaque jour, du lundi au dimanche.
 function intervenantsParJour(modele) {
     return JOURS.map((_, jour) => {
         const distincts = new Set();
@@ -86,10 +84,6 @@ function intervenantsParJour(modele) {
         return distincts.size;
     });
 }
-
-// ---------------------------------------------------------------------
-// Spécifications Vega-Lite
-// ---------------------------------------------------------------------
 
 function graphiqueInterventionsSemaine(nom, annee, valeurs) {
     const derniere = valeurs.length;
@@ -148,10 +142,6 @@ function graphiqueIntervenantsJour(nom, semaine, valeurs) {
         ]
     };
 }
-
-// ---------------------------------------------------------------------
-// Export de l'image
-// ---------------------------------------------------------------------
 
 // vega et vega-lite sont des modules ESM, chargés avec import(). Le PNG
 // nécessite le paquet facultatif canvas ; le SVG n'a pas cette dépendance.

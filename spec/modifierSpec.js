@@ -8,7 +8,7 @@ const { listerFichiersPla } = require('../conflits.js');
 const RACINE = path.join(__dirname, '..');
 const DONNEES = path.join(RACINE, 'data_SujetA');
 
-// Lance la CLI ; `entree` est ce que l'utilisateur tape (confirmation o/n).
+// Lance la CLI avec `entree` sur l'entrée standard (réponse o/n).
 // Renvoie la sortie et le code de retour.
 function adom(args, entree = '') {
     try {

@@ -12,8 +12,8 @@ const { version } = require('./package.json');
 const PlaParser = require('./src/pla/PlaParser.js');
 const {
 	JOURS,
-	indexToHeure,
-	heureToIndex,
+	indiceVersHeure,
+	heureVersIndice,
 	analyserNomFichier,
 	listerFichiersPla,
 	regrouperCreneaux,
@@ -47,19 +47,19 @@ function pluriel(n, mot, motPluriel = mot + 's') {
 // invalides sont ignorés sans message : la commande verifier les signale.
 function chargerPlanningsValides(dossier) {
 	const plannings = [];
-	for (const filePath of listerFichiersPla(dossier)) {
-		const fileName = path.basename(filePath);
-		const { type, weekRange } = analyserNomFichier(fileName);
+	for (const chemin of listerFichiersPla(dossier)) {
+		const nomFichier = path.basename(chemin);
+		const { type, plageSemaines } = analyserNomFichier(nomFichier);
 		if (!type) continue;
 
-		const analyzer = new PlaParser(type, false, false);
-		analyzer.silent = true;
-		analyzer.parse(fs.readFileSync(filePath, 'utf8'));
-		if (analyzer.errorCount > 0) continue;
+		const parseur = new PlaParser(type, false, false);
+		parseur.silent = true;
+		parseur.parse(fs.readFileSync(chemin, 'utf8'));
+		if (parseur.errorCount > 0) continue;
 
-		const header = analyzer.header;
-		const nomComplet = type === 'Dom' ? `${header.civilite} ${header.nom}` : `${header.initiale} ${header.nom}`;
-		plannings.push({ fileName, type, weekRange, header, nomComplet, grid: analyzer.grid });
+		const entete = parseur.header;
+		const nomComplet = type === 'Dom' ? `${entete.civilite} ${entete.nom}` : `${entete.initiale} ${entete.nom}`;
+		plannings.push({ nomFichier, type, plageSemaines, entete, nomComplet, grille: parseur.grid });
 	}
 	return plannings;
 }
@@ -110,10 +110,10 @@ cli.name('adom')
 		let valides = 0;
 		let invalides = 0;
 
-		for (const filePath of fichiers) {
+		for (const chemin of fichiers) {
 			// Chemin affiché relatif au dossier analysé, avec des "/" comme dans le cahier.
-			const affiche = (path.relative(args.chemin, filePath) || path.basename(filePath)).split(path.sep).join('/');
-			const { type, weekRange } = analyserNomFichier(path.basename(filePath));
+			const affiche = (path.relative(args.chemin, chemin) || path.basename(chemin)).split(path.sep).join('/');
+			const { type, plageSemaines } = analyserNomFichier(path.basename(chemin));
 
 			if (!type) {
 				console.log(`[ERREUR] ${affiche}  Nom de fichier sans type de vue (Dom ou Int attendu)`.red);
@@ -121,22 +121,22 @@ cli.name('adom')
 				continue;
 			}
 
-			const analyzer = new PlaParser(type, options.showTokenize, options.showSymbols);
-			analyzer.silent = true;
-			analyzer.parse(fs.readFileSync(filePath, 'utf8'));
+			const parseur = new PlaParser(type, options.showTokenize, options.showSymbols);
+			parseur.silent = true;
+			parseur.parse(fs.readFileSync(chemin, 'utf8'));
 
-			if (analyzer.errorCount > 0) {
-				console.log(`[ERREUR] ${affiche}  ${analyzer.errors.join('\n         ')}`.red);
+			if (parseur.errorCount > 0) {
+				console.log(`[ERREUR] ${affiche}  ${parseur.errors.join('\n         ')}`.red);
 				invalides++;
 				continue;
 			}
 
 			const role = type === 'Dom'
-				? `Domicile : ${analyzer.header.civilite} ${analyzer.header.nom}`
-				: `Intervenant : ${analyzer.header.initiale} ${analyzer.header.nom}`;
-			const semaines = weekRange[0] === weekRange[1]
-				? `semaine ${weekRange[0]}`
-				: `semaines ${weekRange[0]} a ${weekRange[1]}`;
+				? `Domicile : ${parseur.header.civilite} ${parseur.header.nom}`
+				: `Intervenant : ${parseur.header.initiale} ${parseur.header.nom}`;
+			const semaines = plageSemaines[0] === plageSemaines[1]
+				? `semaine ${plageSemaines[0]}`
+				: `semaines ${plageSemaines[0]} a ${plageSemaines[1]}`;
 			console.log(`[OK]  ${affiche} (${role}, ${semaines})`.green);
 			valides++;
 		}
@@ -147,7 +147,7 @@ cli.name('adom')
 
 	// SPEC_2 - Consulter le planning hebdomadaire
 	.command('afficher', 'Consulter le planning hebdomadaire d’un domicile ou d’un intervenant')
-	.argument('<name>', "Nom du beneficiaire ou de l'intervenant, avec ou sans civilite (Alberti, \"M. Alberti\")")
+	.argument('<nom>', "Nom du beneficiaire ou de l'intervenant, avec ou sans civilite (Alberti, \"M. Alberti\")")
 	.option('--semaine <n>', 'Numero de la semaine demandee (1 a 53)', { validator: cli.NUMBER, required: true })
 	.option('--jour <jour>', 'Filtre optionnel sur un jour (lundi..dimanche)', { validator: cli.STRING })
 	.option('--dossier <chemin>', 'Dossier contenant les fichiers .pla', { validator: cli.STRING, default: DOSSIER_PLANNINGS })
@@ -166,20 +166,20 @@ cli.name('adom')
 		}
 
 		const plannings = chargerPlanningsValides(options.dossier);
-		const recherche = args.name.toLowerCase();
+		const recherche = args.nom.toLowerCase();
 		const personne = plannings.filter(p => p.nomComplet.toLowerCase().includes(recherche));
 		if (personne.length === 0) {
 			const noms = [...new Set(plannings.map(p => p.nomComplet))].join(', ');
-			return erreur(`Nom inconnu : "${args.name}". Noms disponibles : ${noms || 'aucun'}.`);
+			return erreur(`Nom inconnu : "${args.nom}". Noms disponibles : ${noms || 'aucun'}.`);
 		}
-		const planningTrouve = personne.find(p => semaine >= p.weekRange[0] && semaine <= p.weekRange[1]);
-		if (!planningTrouve) {
+		const planning = personne.find(p => semaine >= p.plageSemaines[0] && semaine <= p.plageSemaines[1]);
+		if (!planning) {
 			return erreur(`Aucun planning disponible pour ${personne[0].nomComplet} sur la semaine ${semaine}.`);
 		}
 
-		const { fileName, type, header, grid } = planningTrouve;
-		const precision = type === 'Dom' ? header.adresse : header.metier;
-		console.log(`Planning de ${planningTrouve.nomComplet} (${precision}) - Semaine ${semaine} (${fileName})`.cyan);
+		const { nomFichier, type, entete, grille } = planning;
+		const detail = type === 'Dom' ? entete.adresse : entete.metier;
+		console.log(`Planning de ${planning.nomComplet} (${detail}) - Semaine ${semaine} (${nomFichier})`.cyan);
 
 		let totalInterventions = 0;
 		let totalCreneaux = 0;
@@ -189,21 +189,21 @@ cli.name('adom')
 				return;
 			}
 
-			const interventions = regrouperCreneaux(grid, idx);
+			const interventions = regrouperCreneaux(grille, idx);
 			totalInterventions += interventions.length;
 
-			let texteJour;
+			let ligne;
 			if (interventions.length === 0) {
-				texteJour = 'Aucune intervention';
+				ligne = 'Aucune intervention';
 			} else {
-				texteJour = interventions.map(inter => {
+				ligne = interventions.map(inter => {
 					totalCreneaux += inter.nbCreneaux;
-					return `${indexToHeure(inter.kDebut)}-${indexToHeure(inter.kFin)} ${formaterCellule(inter.cell, type)}`;
+					return `${indiceVersHeure(inter.kDebut)}-${indiceVersHeure(inter.kFin)} ${formaterCellule(inter.cellule, type)}`;
 				}).join(' | ');
 			}
 
-			const jourCap = jour.charAt(0).toUpperCase() + jour.slice(1);
-			console.log(`- ${jourCap} : ${texteJour}`);
+			const nomJour = jour.charAt(0).toUpperCase() + jour.slice(1);
+			console.log(`- ${nomJour} : ${ligne}`);
 		});
 
 		const heures = Math.floor((totalCreneaux * 30) / 60);
@@ -235,38 +235,38 @@ cli.name('adom')
 			}
 		}
 
-		let kDebutPlage = 0;
-		let kFinPlage = 48;
+		let debut = 0;
+		let fin = 48;
 
 		if (options.de) {
-			kDebutPlage = heureToIndex(options.de);
-			if (kDebutPlage === -1) {
+			debut = heureVersIndice(options.de);
+			if (debut === -1) {
 				return erreur(`Heure de debut invalide ("${options.de}") : format HH:MM, multiple de 30 minutes.`);
 			}
 		}
 
 		if (options.fin) {
-			kFinPlage = heureToIndex(options.fin);
-			if (kFinPlage === -1) {
+			fin = heureVersIndice(options.fin);
+			if (fin === -1) {
 				return erreur(`Heure de fin invalide ("${options.fin}") : format HH:MM, multiple de 30 minutes.`);
 			}
 		}
 
-		if (kDebutPlage >= kFinPlage) {
+		if (debut >= fin) {
 			return erreur("L'heure de debut doit etre anterieure a l'heure de fin.");
 		}
 
-		const planningsSemaine = chargerPlanningsValides(options.dossier)
-			.filter(p => semaine >= p.weekRange[0] && semaine <= p.weekRange[1]);
+		const plannings = chargerPlanningsValides(options.dossier)
+			.filter(p => semaine >= p.plageSemaines[0] && semaine <= p.plageSemaines[1]);
 
 		if (options.recherche) {
-			const motCle = options.recherche.toLowerCase();
-			let nbTrouves = 0;
+			const mot = options.recherche.toLowerCase();
+			let trouves = 0;
 
-			for (const p of planningsSemaine) {
+			for (const p of plannings) {
 				if (args.personnes && args.personnes.length > 0) {
-					const correspondpersonne = args.personnes.some(e => p.nomComplet.toLowerCase().includes(e.toLowerCase()));
-					if (!correspondpersonne) {
+					const concerne = args.personnes.some(e => p.nomComplet.toLowerCase().includes(e.toLowerCase()));
+					if (!concerne) {
 						continue;
 					}
 				}
@@ -276,21 +276,21 @@ cli.name('adom')
 						return;
 					}
 
-					const interventions = regrouperCreneaux(p.grid, idx);
+					const interventions = regrouperCreneaux(p.grille, idx);
 					for (const inter of interventions) {
-						if (inter.kFin <= kDebutPlage || inter.kDebut >= kFinPlage) {
+						if (inter.kFin <= debut || inter.kDebut >= fin) {
 							continue;
 						}
-						const texteCell = formaterCellule(inter.cell, p.type);
-						if (texteCell.toLowerCase().includes(motCle) || p.nomComplet.toLowerCase().includes(motCle)) {
-							console.log(`- [${p.type}] ${p.nomComplet} | ${jour} ${indexToHeure(inter.kDebut)} a ${indexToHeure(inter.kFin)} : ${texteCell}`);
-							nbTrouves++;
+						const texte = formaterCellule(inter.cellule, p.type);
+						if (texte.toLowerCase().includes(mot) || p.nomComplet.toLowerCase().includes(mot)) {
+							console.log(`- [${p.type}] ${p.nomComplet} | ${jour} ${indiceVersHeure(inter.kDebut)} a ${indiceVersHeure(inter.kFin)} : ${texte}`);
+							trouves++;
 						}
 					}
 				});
 			}
 
-			if (nbTrouves === 0) {
+			if (trouves === 0) {
 				console.log('Aucun créneau correspondant');
 			}
 			return;
@@ -300,55 +300,55 @@ cli.name('adom')
 			return erreur('Parametre manquant : indiquez les personnes a comparer ou --recherche <texte>.');
 		}
 
-		const planningsCibles = [];
+		const cibles = [];
 		for (const personne of args.personnes) {
 			const recherche = personne.toLowerCase();
-			const trouve = planningsSemaine.find(p => p.nomComplet.toLowerCase().includes(recherche));
+			const trouve = plannings.find(p => p.nomComplet.toLowerCase().includes(recherche));
 			if (!trouve) {
 				return erreur(`Aucun planning valide pour "${personne}" sur la semaine ${semaine}.`);
 			}
-			planningsCibles.push(trouve);
+			cibles.push(trouve);
 		}
 
-		const nomsAffiches = planningsCibles.map(p => p.nomComplet).join(' et ');
-		let infoContexte = `Semaine ${semaine}`;
+		const noms = cibles.map(p => p.nomComplet).join(' et ');
+		let contexte = `Semaine ${semaine}`;
 		if (filtreJour) {
-			infoContexte += `, ${filtreJour}`;
+			contexte += `, ${filtreJour}`;
 		}
 		if (options.de || options.fin) {
-			infoContexte += `, ${indexToHeure(kDebutPlage)}-${indexToHeure(kFinPlage)}`;
+			contexte += `, ${indiceVersHeure(debut)}-${indiceVersHeure(fin)}`;
 		}
 
-		console.log(`Creneaux libres communs entre ${nomsAffiches} (${infoContexte}) :`);
+		console.log(`Creneaux libres communs entre ${noms} (${contexte}) :`);
 
-		const grilles = planningsCibles.map(p => p.grid);
-		let totalPlages = 0;
+		const grilles = cibles.map(p => p.grille);
+		let nbPlages = 0;
 
 		JOURS.forEach((jour, idx) => {
 			if (filtreJour && jour !== filtreJour) {
 				return;
 			}
 
-			const plages = regrouperDisponibilites(grilles, idx, kDebutPlage, kFinPlage);
+			const plages = regrouperDisponibilites(grilles, idx, debut, fin);
 			for (const pl of plages) {
-				totalPlages++;
+				nbPlages++;
 				const nbCreneaux = pl.kFin - pl.kDebut;
-				let labelCreneau;
+				let libelle;
 				if (nbCreneaux > 1) {
-					labelCreneau = `${nbCreneaux} creneaux`;
+					libelle = `${nbCreneaux} creneaux`;
 				} else {
-					labelCreneau = `1 creneau`;
+					libelle = `1 creneau`;
 				}
 
 				if (filtreJour) {
-					console.log(`- ${indexToHeure(pl.kDebut)} a ${indexToHeure(pl.kFin)} (${labelCreneau})`);
+					console.log(`- ${indiceVersHeure(pl.kDebut)} a ${indiceVersHeure(pl.kFin)} (${libelle})`);
 				} else {
-					console.log(`- ${jour} : ${indexToHeure(pl.kDebut)} a ${indexToHeure(pl.kFin)} (${labelCreneau})`);
+					console.log(`- ${jour} : ${indiceVersHeure(pl.kDebut)} a ${indiceVersHeure(pl.kFin)} (${libelle})`);
 				}
 			}
 		});
 
-		if (totalPlages === 0) {
+		if (nbPlages === 0) {
 			console.log('Aucun créneau correspondant');
 		}
 	})
@@ -641,8 +641,8 @@ cli.name('adom')
 
 			const valeurs = stats.intervenantsParJour(modele);
 			console.log(`Calcul du nombre d'intervenants par jour pour ${nom} (semaine ${semaine}) :`);
-			const joursAffiches = stats.JOURS.map(j => j.charAt(0).toUpperCase() + j.slice(1));
-			console.log(valeurs.map((n, i) => `${joursAffiches[i]} : ${n}`).join(' | '));
+			const nomsJours = stats.JOURS.map(j => j.charAt(0).toUpperCase() + j.slice(1));
+			console.log(valeurs.map((n, i) => `${nomsJours[i]} : ${n}`).join(' | '));
 			specification = stats.graphiqueIntervenantsJour(nom, semaine, valeurs);
 		}
 

@@ -163,17 +163,17 @@ function analyserSemaine(plannings, semaine, rejets = []) {
         for (let k = 0; k < NB_CRENEAUX; k++) {
 
             // Ubiquité
-            const domicilesParIntervenant = new Map();
+            const parIntervenant = new Map();
             for (const d of doms) {
                 const c = d.grille[k][jour];
                 if (!c || !c.prestataire) continue;
                 const id = cle(c.prestataire);
-                if (!domicilesParIntervenant.has(id)) {
-                    domicilesParIntervenant.set(id, { intervenant: c.prestataire.trim(), domiciles: [] });
+                if (!parIntervenant.has(id)) {
+                    parIntervenant.set(id, { intervenant: c.prestataire.trim(), domiciles: [] });
                 }
-                domicilesParIntervenant.get(id).domiciles.push(d);
+                parIntervenant.get(id).domiciles.push(d);
             }
-            for (const { intervenant, domiciles } of domicilesParIntervenant.values()) {
+            for (const { intervenant, domiciles } of parIntervenant.values()) {
                 if (domiciles.length < 2) continue;
                 resultat.conflits.push({
                     type: 'UBIQUITE', jour, k, intervenant,
@@ -182,17 +182,17 @@ function analyserSemaine(plannings, semaine, rejets = []) {
             }
 
             // Double affectation
-            const intervenantsParBeneficiaire = new Map();
+            const parBeneficiaire = new Map();
             for (const i of ints) {
                 const c = i.grille[k][jour];
                 if (!c || !c.beneficiaire) continue;
                 const id = cle(c.beneficiaire);
-                if (!intervenantsParBeneficiaire.has(id)) {
-                    intervenantsParBeneficiaire.set(id, { beneficiaire: c.beneficiaire, intervenants: [] });
+                if (!parBeneficiaire.has(id)) {
+                    parBeneficiaire.set(id, { beneficiaire: c.beneficiaire, intervenants: [] });
                 }
-                intervenantsParBeneficiaire.get(id).intervenants.push(i);
+                parBeneficiaire.get(id).intervenants.push(i);
             }
-            for (const { beneficiaire, intervenants } of intervenantsParBeneficiaire.values()) {
+            for (const { beneficiaire, intervenants } of parBeneficiaire.values()) {
                 if (intervenants.length < 2) continue;
                 resultat.conflits.push({
                     type: 'DOUBLE_AFFECTATION', jour, k, beneficiaire,
@@ -203,15 +203,15 @@ function analyserSemaine(plannings, semaine, rejets = []) {
             // Incohérence entre vues
             for (const d of doms) {
                 for (const i of ints) {
-                    const cd = d.grille[k][jour];
-                    const ci = i.grille[k][jour];
-                    const iChezDSelonD = !!(cd && cd.prestataire && cle(cd.prestataire) === i.cle);
-                    const iChezDSelonI = !!(ci && ci.beneficiaire && cle(ci.beneficiaire) === d.cle);
-                    if (iChezDSelonD === iChezDSelonI) continue;
+                    const caseDom = d.grille[k][jour];
+                    const caseInt = i.grille[k][jour];
+                    const selonDomicile = !!(caseDom && caseDom.prestataire && cle(caseDom.prestataire) === i.cle);
+                    const selonIntervenant = !!(caseInt && caseInt.beneficiaire && cle(caseInt.beneficiaire) === d.cle);
+                    if (selonDomicile === selonIntervenant) continue;
                     resultat.conflits.push({
                         type: 'INCOHERENCE', jour, k,
-                        domicile: { nom: d.nom, fichier: d.fichier, cellule: texteCellule(cd) },
-                        intervenant: { nom: i.nom, fichier: i.fichier, cellule: texteCellule(ci) }
+                        domicile: { nom: d.nom, fichier: d.fichier, cellule: texteCellule(caseDom) },
+                        intervenant: { nom: i.nom, fichier: i.fichier, cellule: texteCellule(caseInt) }
                     });
                 }
             }

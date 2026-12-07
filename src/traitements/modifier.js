@@ -186,13 +186,13 @@ function preparerModification(options) {
     // Seules les lignes 3 à 50 changent ; les autres sont recopiées telles quelles.
     const lignes = original.replace(/^\uFEFF/, '').replace(/\r?\n$/, '').split(/\r?\n/);
     const occupes = [];
-    let dejaVides = 0;
+    let vides = 0;
     for (let k = debut; k < fin; k++) {
         const n = k + 2; // ligne k + 3 du fichier
         const cellules = lignes[n].slice(0, -1).split(';');
         const actuelle = cellules[jour].trim();
         if (action === 'ajouter' && actuelle !== 'vide') occupes.push({ k, contenu: actuelle });
-        if (action === 'supprimer' && actuelle === 'vide') dejaVides++;
+        if (action === 'supprimer' && actuelle === 'vide') vides++;
         cellules[jour] = action === 'ajouter' ? texte : 'vide';
         lignes[n] = cellules.join(';') + ';';
     }
@@ -200,7 +200,7 @@ function preparerModification(options) {
     const quand = `le ${JOURS[jour]} de ${heure(debut)} a ${heure(fin)}`;
 
     if (action === 'supprimer') {
-        if (dejaVides === fin - debut) {
+        if (vides === fin - debut) {
             throw new Error(`Aucune intervention a supprimer : ${quand} est deja vide dans ${path.basename(chemin)}.`);
         }
         return { chemin, contenu, resume: `Intervention supprimee ${quand} dans ${path.basename(chemin)}.`, avertissements: [] };
@@ -209,10 +209,10 @@ function preparerModification(options) {
     // Un ajout ne peut porter que sur des cellules "vide".
     if (occupes.length > 0) {
         const refus = [];
-        for (const contenuOccupe of new Set(occupes.map(o => o.contenu))) {
-            const ks = occupes.filter(o => o.contenu === contenuOccupe).map(o => o.k);
+        for (const occupe of new Set(occupes.map(o => o.contenu))) {
+            const ks = occupes.filter(o => o.contenu === occupe).map(o => o.k);
             for (const [a, b] of suites(ks)) {
-                refus.push(`[REFUS] Impossible d'ajouter l'intervention : le creneau contient deja "${contenuOccupe}"\n`
+                refus.push(`[REFUS] Impossible d'ajouter l'intervention : le creneau contient deja "${occupe}"\n`
                     + `        le ${JOURS[jour]} de ${heure(a)} a ${heure(b + 1)} `
                     + `(fichier ${path.basename(chemin)}, ${libelleLignes(a, b)}).`);
             }
@@ -222,16 +222,16 @@ function preparerModification(options) {
 
     // Conflits créés par l'ajout : comparaison avant/après sur chaque semaine du fichier.
     const simule = lirePlanning(chemin, contenu).planning;
-    const cheminAbsolu = path.resolve(chemin);
+    const absolu = path.resolve(chemin);
     let autres = [];
     let rejets = [];
     if (fs.existsSync(dossier)) {
         const charge = chargerDossier(dossier);
-        autres = charge.plannings.filter(p => p.chemin !== cheminAbsolu);
+        autres = charge.plannings.filter(p => p.chemin !== absolu);
         rejets = charge.rejets.filter(r => r.debut !== undefined && r.debut <= cible.fin && cible.debut <= r.fin);
     }
-    const avant = [{ ...cible, chemin: cheminAbsolu }, ...autres];
-    const apres = [{ ...simule, chemin: cheminAbsolu }, ...autres];
+    const avant = [{ ...cible, chemin: absolu }, ...autres];
+    const apres = [{ ...simule, chemin: absolu }, ...autres];
 
     const avertissements = rejets.map(r => `${r.fichier} est invalide (${r.erreur}) et n'est pas pris en compte.`);
     const verification = `Verification des plannings pour ${libelleSemaines(cible.debut, cible.fin)}...`;

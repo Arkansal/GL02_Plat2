@@ -3,20 +3,20 @@ const path = require('path');
 
 const JOURS = ['lundi', 'mardi', 'mercredi', 'jeudi', 'vendredi', 'samedi', 'dimanche'];
 
-function indexToHeure(k) {
-	const totalMin = k * 30;
-	const h = String(Math.floor(totalMin / 60)).padStart(2, '0');
-	const m = String(totalMin % 60).padStart(2, '0');
+function indiceVersHeure(k) {
+	const minutes = k * 30;
+	const h = String(Math.floor(minutes / 60)).padStart(2, '0');
+	const m = String(minutes % 60).padStart(2, '0');
 	return `${h}h${m}`;
 }
 
-function heureToIndex(heureStr) {
-	const match = /^(\d{2})[:h](\d{2})$/i.exec(heureStr.trim());
-	if (!match) {
+function heureVersIndice(texte) {
+	const trouve = /^(\d{2})[:h](\d{2})$/i.exec(texte.trim());
+	if (!trouve) {
 		return -1;
 	}
-	const h = Number(match[1]);
-	const m = Number(match[2]);
+	const h = Number(trouve[1]);
+	const m = Number(trouve[2]);
 	if (h < 0 || h > 24 || (m !== 0 && m !== 30)) {
 		return -1;
 	}
@@ -30,32 +30,32 @@ function heureToIndex(heureStr) {
 	}
 }
 
-function analyserNomFichier(fileName) {
-	const sansExt = fileName.replace(/\.pla$/i, '');
-	const parts = sansExt.split('_');
-	let type = parts.find(p => p === 'Dom' || p === 'Int');
+function analyserNomFichier(nomFichier) {
+	const base = nomFichier.replace(/\.pla$/i, '');
+	const parties = base.split('_');
+	let type = parties.find(p => p === 'Dom' || p === 'Int');
 	if (!type) {
 		type = null;
 	}
 
-	const startWeek = Number(parts[0].replace(/^S/i, ''));
-	let endWeek;
-	if (!isNaN(Number(parts[1]))) {
-		endWeek = Number(parts[1]);
+	const debut = Number(parties[0].replace(/^S/i, ''));
+	let fin;
+	if (!isNaN(Number(parties[1]))) {
+		fin = Number(parties[1]);
 	} else {
-		endWeek = startWeek;
+		fin = debut;
 	}
 
-	return { type, weekRange: [startWeek, endWeek] };
+	return { type, plageSemaines: [debut, fin] };
 }
 
 function listerFichiersPla(chemin) {
 	if (!fs.existsSync(chemin)) {
 		return [];
 	}
-	const stats = fs.statSync(chemin);
+	const info = fs.statSync(chemin);
 
-	if (stats.isFile()) {
+	if (info.isFile()) {
 		if (chemin.endsWith('.pla')) {
 			return [chemin];
 		} else {
@@ -66,23 +66,23 @@ function listerFichiersPla(chemin) {
 	let resultats = [];
 	const entrees = fs.readdirSync(chemin, { withFileTypes: true });
 	for (const entree of entrees) {
-		const complet = path.join(chemin, entree.name);
+		const fichier = path.join(chemin, entree.name);
 		if (entree.isDirectory()) {
-			resultats = resultats.concat(listerFichiersPla(complet));
+			resultats = resultats.concat(listerFichiersPla(fichier));
 		} else if (entree.isFile() && entree.name.endsWith('.pla')) {
-			resultats.push(complet);
+			resultats.push(fichier);
 		}
 	}
 	return resultats;
 }
 
-function regrouperCreneaux(grid, jourIdx) {
+function regrouperCreneaux(grille, jour) {
 	const interventions = [];
 	let courant = null;
 
 	for (let k = 0; k < 48; k++) {
-		const cell = grid[k][jourIdx];
-		if (!cell) {
+		const cellule = grille[k][jour];
+		if (!cellule) {
 			if (courant) {
 				interventions.push(courant);
 				courant = null;
@@ -90,7 +90,7 @@ function regrouperCreneaux(grid, jourIdx) {
 			continue;
 		}
 
-		const cle = JSON.stringify(cell);
+		const cle = JSON.stringify(cellule);
 		if (courant && courant.cle === cle) {
 			courant.kFin = k + 1;
 			courant.nbCreneaux++;
@@ -100,7 +100,7 @@ function regrouperCreneaux(grid, jourIdx) {
 			}
 			courant = {
 				cle: cle,
-				cell: cell,
+				cellule: cellule,
 				kDebut: k,
 				kFin: k + 1,
 				nbCreneaux: 1
@@ -114,57 +114,57 @@ function regrouperCreneaux(grid, jourIdx) {
 	return interventions;
 }
 
-function regrouperDisponibilites(grilles, jourIdx, kDebutPlage, kFinPlage) {
-	const plagesLibres = [];
-	let debutCourant = null;
+function regrouperDisponibilites(grilles, jour, min, max) {
+	const plages = [];
+	let debut = null;
 
-	for (let k = kDebutPlage; k < kFinPlage; k++) {
-		let tousLibres = true;
+	for (let k = min; k < max; k++) {
+		let libre = true;
 		for (const g of grilles) {
-			if (g[k][jourIdx] !== null) {
-				tousLibres = false;
+			if (g[k][jour] !== null) {
+				libre = false;
 				break;
 			}
 		}
 
-		if (tousLibres) {
-			if (debutCourant === null) {
-				debutCourant = k;
+		if (libre) {
+			if (debut === null) {
+				debut = k;
 			}
 		} else {
-			if (debutCourant !== null) {
-				plagesLibres.push({ kDebut: debutCourant, kFin: k });
-				debutCourant = null;
+			if (debut !== null) {
+				plages.push({ kDebut: debut, kFin: k });
+				debut = null;
 			}
 		}
 	}
 
-	if (debutCourant !== null) {
-		plagesLibres.push({ kDebut: debutCourant, kFin: kFinPlage });
+	if (debut !== null) {
+		plages.push({ kDebut: debut, kFin: max });
 	}
 
-	return plagesLibres;
+	return plages;
 }
 
 // Texte de la cellule tel qu'il est écrit dans le fichier ("Repas(Sodoxa)",
 // "Ambulance (Ambi2000)"), reconstruit seulement s'il n'est pas connu.
-function formaterCellule(cell, type) {
-	if (cell.texte !== undefined) {
-		return cell.texte;
+function formaterCellule(cellule, type) {
+	if (cellule.texte !== undefined) {
+		return cellule.texte;
 	}
 	if (type === 'Dom') {
-		return `${cell.service} (${cell.prestataire})`;
-	} else if (cell.indisponible) {
+		return `${cellule.service} (${cellule.prestataire})`;
+	} else if (cellule.indisponible) {
 		return 'Indisponible';
 	} else {
-		return `${cell.beneficiaire} (${cell.adresse})`;
+		return `${cellule.beneficiaire} (${cellule.adresse})`;
 	}
 }
 
 module.exports = {
 	JOURS,
-	indexToHeure,
-	heureToIndex,
+	indiceVersHeure,
+	heureVersIndice,
 	analyserNomFichier,
 	listerFichiersPla,
 	regrouperCreneaux,

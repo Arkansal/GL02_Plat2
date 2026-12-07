@@ -2,7 +2,7 @@
 const fs = require('fs');
 const path = require('path');
 const crypto = require('crypto');
-const PlaParser = require('./PlaParser.js');
+const PlaParser = require('../pla/PlaParser.js');
 const VEvent = require('./VEvent.js');
 
 const JOUR_MS = 24 * 3600 * 1000;

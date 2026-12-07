@@ -257,16 +257,36 @@ Les tests Jasmine (`spec/`) vérifient notamment que les exemples d'exécution d
 
 ## Organisation du code
 
+```
+adom.js                 point d'entrée de la CLI
+src/
+  pla/                  format PlanInfo
+    PlaParser.js
+    methodeCli.js
+  traitements/          traitements sur les plannings
+    conflits.js
+    modifier.js
+    stats.js
+  ics/                  format iCalendar
+    IcsParser.js
+    VEvent.js
+    IcsExporter.js
+    IcsImporter.js
+spec/                   tests Jasmine
+  fixtures/             calendriers .ics utilisés par les tests
+data_SujetA/            plannings d'exemple fournis par Adom
+test_conflits/          jeu de test de l'exemple de conflit du cahier
+```
+
 - `adom.js` : point d'entrée de la CLI (Caporal), qui lit les options, affiche les résultats et demande les confirmations.
-- `PlaParser.js` : analyseur du format `.pla` (SPEC_1).
-- `methodeCli.js` : fonctions communes à `afficher` et `disponibilités` : conversion des horaires, lecture des noms de fichiers, regroupement des créneaux (SPEC_2, SPEC_3).
-- `conflits.js` : chargement des plannings et détection des conflits (SPEC_4).
-- `modifier.js` : contrôle et préparation d'une modification, écriture du fichier (SPEC_5).
-- `IcsExporter.js` : conversion d'un planning en calendrier iCalendar (SPEC_6).
-- `IcsImporter.js` : conversion d'un calendrier iCalendar en planning `.pla` (SPEC_7).
-- `IcsParser.js`, `VEvent.js` : analyseur du format iCalendar et représentation d'un événement.
-- `stats.js` : calcul des statistiques et export des graphiques Vega-Lite (SPEC_8).
-- `spec/` : tests Jasmine.
+- `src/pla/PlaParser.js` : analyseur du format `.pla` (SPEC_1).
+- `src/pla/methodeCli.js` : fonctions communes à `afficher` et `disponibilités` : conversion des horaires, lecture des noms de fichiers, regroupement des créneaux (SPEC_2, SPEC_3).
+- `src/traitements/conflits.js` : chargement des plannings et détection des conflits (SPEC_4).
+- `src/traitements/modifier.js` : contrôle et préparation d'une modification, écriture du fichier (SPEC_5).
+- `src/traitements/stats.js` : calcul des statistiques et export des graphiques Vega-Lite (SPEC_8).
+- `src/ics/IcsParser.js`, `src/ics/VEvent.js` : analyseur du format iCalendar et représentation d'un événement.
+- `src/ics/IcsExporter.js` : conversion d'un planning en calendrier iCalendar (SPEC_6).
+- `src/ics/IcsImporter.js` : conversion d'un calendrier iCalendar en planning `.pla` (SPEC_7).
 
 Les modules de traitement renvoient des données mises en forme par `adom.js`, ce qui permet de les réutiliser dans une autre interface (SPEC_NF_1).
 

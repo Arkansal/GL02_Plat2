@@ -1,6 +1,6 @@
 const path = require('path');
 const { execFileSync } = require('child_process');
-const { lirePlanning, chargerDossier, analyserSemaine, formaterConflit } = require('../conflits.js');
+const { lirePlanning, chargerDossier, analyserSemaine, formaterConflit } = require('../src/traitements/conflits.js');
 
 const RACINE = path.join(__dirname, '..');
 const ENTETE_JOURS = 'lundi;mardi;mercredi;jeudi;vendredi;samedi;dimanche';

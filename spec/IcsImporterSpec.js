@@ -10,8 +10,8 @@ const calendrier = (...evenements) => ['BEGIN:VCALENDAR', 'VERSION:2.0', 'PRODID
 describe("SPEC_7 - Import du calendrier iCalendar d'un intervenant libéral", function () {
 
     beforeAll(function () {
-        this.imp = require('../IcsImporter.js');
-        this.PlaParser = require('../PlaParser.js');
+        this.imp = require('../src/ics/IcsImporter.js');
+        this.PlaParser = require('../src/pla/PlaParser.js');
         this.racine = path.join(__dirname, '..');
         // Analyse sur la semaine 45 de 2026 (02/11 au 08/11), comme l'exemple du cahier.
         this.analyser = (...evenements) => this.imp.analyserIcs(calendrier(...evenements), '2026-11-02', '2026-11-08');
@@ -167,7 +167,7 @@ describe("SPEC_7 - Import du calendrier iCalendar d'un intervenant libéral", fu
     describe("intégration dans le planning et conflits", function () {
 
         beforeAll(function () {
-            const exp = require('../IcsExporter.js');
+            const exp = require('../src/ics/IcsExporter.js');
             this.modeles = [exp.chargerModele(path.join(this.racine, 'data_SujetA', 'planningInterv', 'S21_52_Int_Gross.pla'))];
         });
 
@@ -222,7 +222,7 @@ describe("SPEC_7 - Import du calendrier iCalendar d'un intervenant libéral", fu
 
         beforeEach(function () {
             this.dossier = fs.mkdtempSync(path.join(os.tmpdir(), 'spec7-'));
-            const exp = require('../IcsExporter.js');
+            const exp = require('../src/ics/IcsExporter.js');
             const modeles = [exp.chargerModele(path.join(this.racine, 'data_SujetA', 'planningInterv', 'S21_52_Int_Gross.pla'))];
             const analyse = this.analyser(['DTSTART:20261105T090000', 'DTEND:20261105T100000', 'SUMMARY:M. Dumont (7\\, rue Tierce\\, 99120 Yers)']);
             this.prep = this.imp.preparerImport(analyse, 'C. Gross', modeles);

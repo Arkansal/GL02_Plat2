@@ -9,7 +9,7 @@ require('colors');
 const cli = require('@caporal/core').default;
 
 const { version } = require('./package.json');
-const PlaParser = require('./PlaParser.js');
+const PlaParser = require('./src/pla/PlaParser.js');
 const {
 	JOURS,
 	indexToHeure,
@@ -19,12 +19,12 @@ const {
 	regrouperCreneaux,
 	regrouperDisponibilites,
 	formaterCellule
-} = require('./methodeCli.js');
-const conflits = require('./conflits.js');
-const modifier = require('./modifier.js');
-const IcsExporter = require('./IcsExporter.js');
-const IcsImporter = require('./IcsImporter.js');
-const stats = require('./stats.js');
+} = require('./src/pla/methodeCli.js');
+const conflits = require('./src/traitements/conflits.js');
+const modifier = require('./src/traitements/modifier.js');
+const IcsExporter = require('./src/ics/IcsExporter.js');
+const IcsImporter = require('./src/ics/IcsImporter.js');
+const stats = require('./src/traitements/stats.js');
 
 // Dossier des plannings utilisé par défaut par les commandes modifier, stats
 // et importer-ics.

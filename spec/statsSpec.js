@@ -2,8 +2,8 @@ const fs = require('fs');
 const os = require('os');
 const path = require('path');
 const { execFileSync } = require('child_process');
-const { chargerDossier } = require('../conflits.js');
-const stats = require('../stats.js');
+const { chargerDossier } = require('../src/traitements/conflits.js');
+const stats = require('../src/traitements/stats.js');
 
 const RACINE = path.join(__dirname, '..');
 const DONNEES = path.join(RACINE, 'data_SujetA');

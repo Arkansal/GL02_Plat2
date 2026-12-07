@@ -10,7 +10,7 @@
 
 const fs = require('fs');
 const path = require('path');
-const PlaParser = require('./PlaParser.js');
+const PlaParser = require('../pla/PlaParser.js');
 
 const JOURS = ['lundi', 'mardi', 'mercredi', 'jeudi', 'vendredi', 'samedi', 'dimanche'];
 const NB_CRENEAUX = 48;

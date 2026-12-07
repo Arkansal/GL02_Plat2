@@ -2,8 +2,8 @@ const fs = require('fs');
 const os = require('os');
 const path = require('path');
 const { execFileSync } = require('child_process');
-const { celluleConforme, indiceHoraire } = require('../modifier.js');
-const { listerFichiersPla } = require('../conflits.js');
+const { celluleConforme, indiceHoraire } = require('../src/traitements/modifier.js');
+const { listerFichiersPla } = require('../src/traitements/conflits.js');
 
 const RACINE = path.join(__dirname, '..');
 const DONNEES = path.join(RACINE, 'data_SujetA');
